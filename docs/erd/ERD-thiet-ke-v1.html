@@ -1,0 +1,3979 @@
+<title>Thiết kế ERD Evora</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Bố cục: mục lục cố định bên trái (màn rộng) + cột nội dung; mỗi service là một chương, mỗi bảng là một thẻ data dictionary */
+:root {
+  --bg: #f6f5fa; --surface: #ffffff; --surface-2: #f0eef7; --ink: #191530; --muted: #5f5a75; --line: #e1ddeb;
+  --accent: #6d28d9; --accent-soft: #ede7fb;
+  --impl: #0f7356; --impl-soft: #e3f4ed; --ext: #1f5fb8; --ext-soft: #e5eefb; --new: #9a5300; --new-soft: #fcefdc;
+  --pk: #8a4b00; --fk: #1f5fb8; --uk: #6d28d9;
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-body: 'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121019; --surface: #1a1724; --surface-2: #221e2e; --ink: #ece9f5; --muted: #a49fb8; --line: #2f2a3d;
+  --accent: #b69cff; --accent-soft: #2b2342; --impl: #5fd3ad; --impl-soft: #133027; --ext: #8db8ff; --ext-soft: #182a45;
+  --new: #f2b360; --new-soft: #3a2a13; --pk: #f2b360; --fk: #8db8ff; --uk: #b69cff; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121019; --surface: #1a1724; --surface-2: #221e2e; --ink: #ece9f5; --muted: #a49fb8; --line: #2f2a3d;
+  --accent: #b69cff; --accent-soft: #2b2342; --impl: #5fd3ad; --impl-soft: #133027; --ext: #8db8ff; --ext-soft: #182a45;
+  --new: #f2b360; --new-soft: #3a2a13; --pk: #f2b360; --fk: #8db8ff; --uk: #b69cff; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font: 15px/1.6 var(--font-body); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 64px }
+code { font-family: var(--font-mono); font-size: .86em }
+a { color: var(--accent) }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.layout { max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 40px }
+.toc { position: sticky; top: env(safe-area-inset-top, 0px); align-self: start; max-height: 100vh; overflow-y: auto; padding-block: 32px; font-size: 13px }
+.toc h2 { font: 600 11px/1 var(--font-body); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px }
+.toc ul { list-style: none; margin: 0; padding: 0 }
+.toc > ul > li { margin-bottom: 14px }
+.toc > ul > li > a { font-weight: 600; color: var(--ink); text-decoration: none }
+.toc ul ul { margin-top: 6px; padding-left: 10px; border-left: 1px solid var(--line) }
+.toc ul ul a { color: var(--muted); text-decoration: none; display: block; padding: 1px 0 }
+.toc ul ul a:hover, .toc > ul > li > a:hover { color: var(--accent) }
+main { min-width: 0; padding-block: 40px }
+.hero { padding-bottom: 32px; border-bottom: 1px solid var(--line) }
+.eyebrow { font: 600 11px/1 var(--font-body); letter-spacing: .16em; text-transform: uppercase; color: var(--accent); margin: 0 0 12px }
+h1 { font: 600 clamp(30px, 4vw, 44px)/1.12 var(--font-display); margin: 0; letter-spacing: -.01em; text-wrap: balance }
+.lede { max-width: 68ch; color: var(--muted); margin: 14px 0 0 }
+.stats { display: flex; flex-wrap: wrap; gap: 28px; margin: 24px 0 0; padding: 0 }
+.stats div { display: flex; flex-direction: column }
+.stats dt { order: 2; font-size: 12px; color: var(--muted) }
+.stats dd { margin: 0; font: 600 28px/1.1 var(--font-display); font-variant-numeric: tabular-nums }
+.legend { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 22px; font-size: 13px; color: var(--muted); align-items: center }
+.badge { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap }
+.badge::before { content: ""; width: 6px; height: 6px; border-radius: 50% ; background: currentColor }
+.badge.impl { color: var(--impl); background: var(--impl-soft) } .badge.ext { color: var(--ext); background: var(--ext-soft) } .badge.new { color: var(--new); background: var(--new-soft) }
+.key { font: 600 10px/1 var(--font-mono); padding: 2px 4px; border-radius: 4px; margin-left: 6px; border: 1px solid currentColor }
+.key.pk { color: var(--pk) } .key.fk { color: var(--fk) } .key.uk { color: var(--uk) }
+.mini { margin-left: 6px; font-weight: 700; font-size: 12px } .mini.new { color: var(--new) } .mini.ext { color: var(--ext) }
+section.block { padding-block: 36px; border-bottom: 1px solid var(--line) }
+section.block h2, .svc-head h2 { font: 600 28px/1.2 var(--font-display); margin: 0 0 10px; text-wrap: balance }
+.principles { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px 28px; padding: 0; margin: 18px 0 0; list-style: none }
+.principles li { min-width: 0 }
+.principles b { display: block; font-size: 14px; margin-bottom: 2px }
+.principles span { color: var(--muted); font-size: 14px }
+.service { padding-block: 44px; border-bottom: 1px solid var(--line) }
+.svc-role { max-width: 70ch; color: var(--muted); margin: 0 }
+.svc-facts { display: flex; flex-wrap: wrap; gap: 10px 32px; margin: 18px 0 0 }
+.svc-facts dt { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted) }
+.svc-facts dd { margin: 2px 0 0; font-weight: 500 }
+.muted { color: var(--muted); font-weight: 400 }
+.group { margin-top: 30px }
+.group h3 { font: 600 19px/1.3 var(--font-display); margin: 0 0 14px }
+.diagram { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px }
+.diagram figcaption { font-size: 12px; color: var(--muted); margin-top: 10px }
+.scroll { overflow-x: auto; max-width: 100% }
+pre.mermaid { margin: 0; background: transparent; font-size: 12px; min-width: min(100%, 640px) }
+.tables { display: grid; gap: 18px; margin-top: 18px }
+.tcard { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 18px 14px; min-width: 0; scroll-margin-top: 16px }
+.tcard-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; align-items: baseline }
+.tcard-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px }
+.tcard h4 { margin: 0; font-size: 17px } .tcard h4 code { font-size: 16px; font-weight: 500 }
+.tlabel { color: var(--muted); font-size: 14px }
+.tcard-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.source { font-size: 12px; color: var(--muted); font-family: var(--font-mono) }
+.tdesc { margin: 8px 0 12px; color: var(--muted); font-size: 14px; max-width: 80ch }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px }
+th { text-align: left; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap }
+td { padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top }
+tbody tr:last-child td { border-bottom: 0 }
+.dict { min-width: 720px }
+.c-name { white-space: nowrap } .c-type { white-space: nowrap; color: var(--muted) } .c-cons { font-size: 12.5px; color: var(--muted); min-width: 140px } .c-desc { min-width: 220px }
+.row-new { background: var(--new-soft) } .row-ext { background: var(--ext-soft) }
+.extras { list-style: none; margin: 12px 0 0; padding: 10px 0 0; border-top: 1px dashed var(--line); display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px }
+.tag { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-right: 6px }
+.plain { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px; margin-top: 16px }
+.plain table { min-width: 640px }
+.plain td code { white-space: normal; word-break: break-word }
+.status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 16px; margin-top: 16px }
+.status-grid h3 { font: 600 15px/1.4 var(--font-body); margin: 6px 6px 8px }
+.gap-list { columns: 2 280px; column-gap: 32px; padding-left: 18px; margin: 14px 0 0 }
+.gap-list li { break-inside: avoid; margin-bottom: 6px }
+.note { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: var(--accent-soft); font-size: 14px; max-width: 90ch }
+@media (max-width: 960px) { .layout { grid-template-columns: minmax(0, 1fr); gap: 0 } .toc { display: none } main { padding-block: 24px } }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important } }
+html { scroll-behavior: smooth }
+</style>
+
+<div class="layout">
+  <nav class="toc" aria-label="Mục lục">
+    <h2>Mục lục</h2>
+    <ul>
+      <li><a href="#nguyen-tac">Nguyên tắc thiết kế</a></li>
+      <li><a href="#tong-quan">Tổng quan liên service</a></li>
+      <li><a href="#svc-auth">Auth Service</a><ul><li><a href="#t-auth_accounts"><code>auth_accounts</code></a></li><li><a href="#t-refresh_tokens"><code>refresh_tokens</code></a></li><li><a href="#t-login_attempts"><code>login_attempts</code></a></li><li><a href="#t-password_reset_otps"><code>password_reset_otps</code></a></li></ul></li><li><a href="#svc-user">User Service</a><ul><li><a href="#t-users"><code>users</code></a></li><li><a href="#t-roles"><code>roles</code></a></li><li><a href="#t-user_roles"><code>user_roles</code></a></li><li><a href="#t-authorities"><code>authorities</code></a></li><li><a href="#t-role_authorities"><code>role_authorities</code></a></li><li><a href="#t-customers"><code>customers</code></a></li><li><a href="#t-staff_profiles"><code>staff_profiles</code></a></li></ul></li><li><a href="#svc-event">Event Service</a><ul><li><a href="#t-event_requests"><code>event_requests</code></a></li><li><a href="#t-consultation_logs"><code>consultation_logs</code></a></li><li><a href="#t-request_evaluations"><code>request_evaluations</code></a></li><li><a href="#t-quotations"><code>quotations</code></a></li><li><a href="#t-quotation_items"><code>quotation_items</code></a></li><li><a href="#t-quotation_responses"><code>quotation_responses</code></a></li><li><a href="#t-events"><code>events</code></a></li><li><a href="#t-event_customer_snapshots"><code>event_customer_snapshots</code></a></li><li><a href="#t-event_plans"><code>event_plans</code></a></li><li><a href="#t-event_members"><code>event_members</code></a></li><li><a href="#t-event_tasks"><code>event_tasks</code></a></li><li><a href="#t-task_assignees"><code>task_assignees</code></a></li><li><a href="#t-task_progress_updates"><code>task_progress_updates</code></a></li><li><a href="#t-task_comments"><code>task_comments</code></a></li><li><a href="#t-cost_estimate_items"><code>cost_estimate_items</code></a></li><li><a href="#t-event_costs"><code>event_costs</code></a></li><li><a href="#t-payment_installments"><code>payment_installments</code></a></li><li><a href="#t-event_issues"><code>event_issues</code></a></li><li><a href="#t-issue_resolutions"><code>issue_resolutions</code></a></li><li><a href="#t-event_closures"><code>event_closures</code></a></li><li><a href="#t-event_reviews"><code>event_reviews</code></a></li><li><a href="#t-status_histories"><code>status_histories</code></a></li><li><a href="#t-event_change_logs"><code>event_change_logs</code></a></li></ul></li><li><a href="#svc-file">File Service</a><ul><li><a href="#t-files"><code>files</code></a></li><li><a href="#t-task_evidences"><code>task_evidences</code></a></li><li><a href="#t-event_documents"><code>event_documents</code></a></li></ul></li><li><a href="#svc-notify">Notification Service</a><ul><li><a href="#t-notification_templates"><code>notification_templates</code></a></li><li><a href="#t-notifications"><code>notifications</code></a></li><li><a href="#t-email_logs"><code>email_logs</code></a></li></ul></li>
+      <li><a href="#tham-chieu">Tham chiếu liên service</a></li>
+      <li><a href="#trang-thai">Bảng trạng thái</a></li>
+      <li><a href="#truy-vet">Truy vết yêu cầu</a></li>
+      <li><a href="#thay-doi">Thay đổi cần migration</a></li>
+    </ul>
+  </nav>
+  <main>
+    <header class="hero">
+      <p class="eyebrow">Đồ án tốt nghiệp · Hệ thống quản lý tổ chức sự kiện Evora</p>
+      <h1>Thiết kế ERD chi tiết theo từng service</h1>
+      <p class="lede">Bám theo <b>Thiết kế ERD &amp; Data Dictionary v1.0</b>, <b>Tài liệu kiến trúc Microservice Hexagonal v1.0</b> (§6, §7), <b>Mô tả Use Case v2.0</b> và <b>Yêu cầu chức năng v1.1</b>. Mỗi service sở hữu một schema riêng; bảng nào đã có trong migration hiện tại, bảng nào đề xuất bổ sung để đáp ứng use case đều được đánh dấu.</p>
+      <dl class="stats">
+        <div><dt>Service có dữ liệu</dt><dd>5</dd></div>
+        <div><dt>Bảng</dt><dd>40</dd></div>
+        <div><dt>Đã triển khai</dt><dd>26</dd></div>
+        <div><dt>Đề xuất bổ sung</dt><dd>14</dd></div>
+      </dl>
+      <div class="legend">
+        <span class="badge impl">Đã triển khai</span> <span class="badge ext">Mở rộng so với tài liệu</span> <span class="badge new">Đề xuất bổ sung</span>
+        <span><span class="key pk">PK</span> khóa chính</span><span><span class="key fk">FK</span> khóa ngoại trong cùng schema</span><span><span class="key uk">UK</span> duy nhất</span>
+        <span><b class="mini new">+</b> cột đề xuất</span><span><b class="mini ext">◆</b> cột mở rộng đã có</span>
+      </div>
+    </header>
+
+    <section class="block" id="nguyen-tac">
+      <p class="eyebrow">Nguyên tắc</p>
+      <h2>Nguyên tắc thiết kế dữ liệu</h2>
+      <ul class="principles">
+        <li><b>Mỗi service một schema</b><span>auth_schema, user_schema, event_schema, file_schema, notification_schema trên một PostgreSQL (KT §6); production có thể tách thành database riêng.</span></li>
+        <li><b>Không FK xuyên service</b><span>Tham chiếu sang service khác lưu dạng UUID logic; tính toàn vẹn được kiểm tra qua API (KT §7). Ghi chú “→ schema.bảng” trong cột Mô tả.</span></li>
+        <li><b>Khóa chính UUID</b><span>gen_random_uuid(); auth_accounts.user_id và users.id dùng chung một UUID cho cùng một người.</span></li>
+        <li><b>Tiền tệ BIGINT (VND)</b><span>Thay DECIMAL(14,2) của ERD v1.0: VND không có phần lẻ, tránh sai số; tổng tiền kiểm tra tràn số ở tầng nghiệp vụ.</span></li>
+        <li><b>Thời gian TIMESTAMPTZ</b><span>Lưu UTC, hiển thị theo múi giờ người dùng; created_at / updated_at ở mọi bảng nghiệp vụ.</span></li>
+        <li><b>Trạng thái là mã chữ thường + CHECK</b><span>Mã ổn định (ví dụ in_progress) ánh xạ sang nhãn tiếng Việt của Use Case; mọi lần đổi trạng thái ghi status_histories.</span></li>
+        <li><b>Không xóa cứng dữ liệu nghiệp vụ</b><span>Yêu cầu, báo giá, sự kiện dùng ON DELETE RESTRICT; người dùng chuyển status inactive thay vì xóa.</span></li>
+        <li><b>Bảo mật dữ liệu</b><span>Mật khẩu Argon2id, refresh token &amp; OTP chỉ lưu SHA-256; dữ liệu khách chỉ hiển thị khi is_customer_visible = true.</span></li>
+      </ul>
+    </section>
+
+    <section class="block" id="tong-quan">
+      <p class="eyebrow">Kiến trúc dữ liệu</p>
+      <h2>Tổng quan liên service</h2>
+      <p class="lede">Đường liền: lời gọi API qua Gateway. Đường chấm: tham chiếu UUID logic giữa các schema (không có khóa ngoại vật lý).</p>
+      <figure class="diagram" style="margin-top:16px"><div class="scroll"><pre class="mermaid">
+flowchart LR
+  FE[&quot;Frontend React&quot;] --&gt; GW[&quot;API Gateway&quot;]
+  GW --&gt; AUTH[&quot;Auth Service&lt;br/&gt;auth_schema · 4 bảng&quot;]
+  GW --&gt; USER[&quot;User Service&lt;br/&gt;user_schema · 7 bảng&quot;]
+  GW --&gt; EVENT[&quot;Event Service&lt;br/&gt;event_schema · 23 bảng&quot;]
+  GW --&gt; FILE[&quot;File Service&lt;br/&gt;file_schema · 3 bảng&quot;]
+  GW --&gt; NOTI[&quot;Notification Service&lt;br/&gt;notification_schema · 3 bảng&quot;]
+  AUTH -. &quot;user_id (UUID)&quot; .-&gt; USER
+  EVENT -. &quot;customer_id, user_id&quot; .-&gt; USER
+  FILE -. &quot;task_id, event_id&quot; .-&gt; EVENT
+  EVENT -. &quot;document_id&quot; .-&gt; FILE
+  NOTI -. &quot;user_id&quot; .-&gt; USER
+  NOTI -. &quot;reference_id&quot; .-&gt; EVENT
+      </pre></div></figure>
+    </section>
+
+  <section class="service" id="svc-auth">
+    <header class="svc-head">
+      <p class="eyebrow">Service 1 / 5</p>
+      <h2>Auth Service</h2>
+      <p class="svc-role">Xác thực: kiểm tra đăng nhập, phát hành access token (JWT 15 phút) và quản lý refresh token. Không lưu hồ sơ người dùng.</p>
+      <dl class="svc-facts">
+        <div><dt>Schema</dt><dd><code>auth_schema</code></dd></div>
+        <div><dt>Database (dev)</dt><dd><code>event-auth-service</code></dd></div>
+        <div><dt>Cổng</dt><dd><code>8081</code></dd></div>
+        <div><dt>Số bảng</dt><dd>4 <span class="muted">(3 đã có · 1 đề xuất)</span></dd></div>
+      </dl>
+    </header>
+    <section class="group">
+      
+      <figure class="diagram">
+        <div class="scroll"><pre class="mermaid">
+erDiagram
+  auth_accounts {
+    uuid user_id PK
+    varchar email UK
+    text password_hash
+    varchar status
+    integer failed_login_count
+    timestamptz locked_until
+    timestamptz last_login_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  refresh_tokens {
+    uuid id PK
+    uuid user_id FK
+    char token_hash UK
+    varchar device_id
+    text device_info
+    inet ip_address
+    text user_agent
+    timestamptz expires_at
+    timestamptz revoked_at
+    varchar revoked_reason
+    timestamptz created_at
+  }
+  login_attempts {
+    uuid id PK
+    varchar email
+    uuid user_id FK
+    inet ip_address
+    text user_agent
+    boolean success
+    varchar failure_reason
+    timestamptz attempted_at
+  }
+  password_reset_otps {
+    uuid id PK
+    uuid user_id FK
+    char otp_hash
+    smallint attempt_count
+    timestamptz expires_at
+    timestamptz consumed_at
+    inet requested_ip
+    timestamptz created_at
+  }
+  auth_accounts ||--o{ refresh_tokens : &quot;có phiên&quot;
+  auth_accounts |o--o{ login_attempts : &quot;ghi nhận&quot;
+  auth_accounts ||--o{ password_reset_otps : &quot;yêu cầu OTP&quot;
+        </pre></div>
+        <figcaption>Sơ đồ ERD – Xác thực &amp; phiên đăng nhập · 4 bảng · ký hiệu crow's foot (||: đúng một, o|: không hoặc một, o{: không hoặc nhiều, |{: một hoặc nhiều)</figcaption>
+      </figure>
+      <div class="tables">
+      <article class="tcard" id="t-auth_accounts">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>auth_accounts</code></h4>
+            <span class="tlabel">Tài khoản đăng nhập</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">ERD §4.2 · KT §6 · FR-01..03</span></div>
+        </header>
+        <p class="tdesc">Thông tin xác thực của người dùng. user_id trùng với users.id do User Service quản lý (cùng UUID, không FK xuyên schema).</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>user_id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã người dùng, dùng chung với user_schema.users.id</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>email</code><span class="key uk">UK</span></td>
+            <td class="c-type"><code>VARCHAR(254)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Email đăng nhập, chuẩn hóa chữ thường</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>password_hash</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Mật khẩu băm Argon2id (NFR-01)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>status</code></td>
+            <td class="c-type"><code>VARCHAR(20)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">active · inactive · locked</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>failed_login_count</code></td>
+            <td class="c-type"><code>INTEGER</code></td>
+            <td class="c-cons">NOT NULL DEFAULT 0</td>
+            <td class="c-desc">Số lần đăng nhập sai liên tiếp</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>locked_until</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Khóa tạm đến thời điểm này (sai 5 lần → 15 phút)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>last_login_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Lần đăng nhập thành công gần nhất</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>updated_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm cập nhật</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      <article class="tcard" id="t-refresh_tokens">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>refresh_tokens</code></h4>
+            <span class="tlabel">Phiên đăng nhập</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">ERD §4.3 · KT §6</span></div>
+        </header>
+        <p class="tdesc">Refresh token theo từng phiên/thiết bị. Chỉ lưu SHA-256 của token, xoay vòng mỗi lần làm mới.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã phiên</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>user_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ auth_accounts NOT NULL ON DELETE CASCADE</td>
+            <td class="c-desc">Chủ phiên</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>token_hash</code><span class="key uk">UK</span></td>
+            <td class="c-type"><code>CHAR(64)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">SHA-256 của refresh token</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>device_id</code></td>
+            <td class="c-type"><code>VARCHAR(128)</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Mã thiết bị (nếu có)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>device_info</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Mô tả thiết bị</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>ip_address</code></td>
+            <td class="c-type"><code>INET</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">IP khi tạo phiên</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>user_agent</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Trình duyệt</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>expires_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Hết hạn (mặc định 14 ngày)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>revoked_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Thời điểm thu hồi</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>revoked_reason</code></td>
+            <td class="c-type"><code>VARCHAR(32)</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">rotated · logout</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      <article class="tcard" id="t-login_attempts">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>login_attempts</code></h4>
+            <span class="tlabel">Nhật ký đăng nhập</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">KT §6 · NFR-12</span></div>
+        </header>
+        <p class="tdesc">Mọi lần đăng nhập thành công/thất bại, phục vụ phát hiện tấn công dò mật khẩu.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã bản ghi</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>email</code></td>
+            <td class="c-type"><code>VARCHAR(254)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Email đã nhập</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>user_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ auth_accounts NULL ON DELETE SET NULL</td>
+            <td class="c-desc">Tài khoản (nếu email tồn tại)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>ip_address</code></td>
+            <td class="c-type"><code>INET</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">IP gửi yêu cầu</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>user_agent</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Trình duyệt</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>success</code></td>
+            <td class="c-type"><code>BOOLEAN</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Kết quả</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>failure_reason</code></td>
+            <td class="c-type"><code>VARCHAR(64)</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">unknown_email · wrong_password · locked · inactive</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>attempted_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm thử</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      <article class="tcard" id="t-password_reset_otps">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>password_reset_otps</code></h4>
+            <span class="tlabel">Mã OTP quên mật khẩu</span>
+          </div>
+          <div class="tcard-meta"><span class="badge new">Đề xuất bổ sung</span><span class="source">FR-04</span></div>
+        </header>
+        <p class="tdesc">OTP 6 số gửi qua email để đặt lại mật khẩu. Lưu băm, giới hạn số lần nhập, dùng một lần.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã OTP</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>user_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ auth_accounts NOT NULL ON DELETE CASCADE</td>
+            <td class="c-desc">Tài khoản yêu cầu</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>otp_hash</code></td>
+            <td class="c-type"><code>CHAR(64)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">SHA-256 của mã OTP</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>attempt_count</code></td>
+            <td class="c-type"><code>SMALLINT</code></td>
+            <td class="c-cons">NOT NULL DEFAULT 0</td>
+            <td class="c-desc">Số lần nhập sai (tối đa 5)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>expires_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Hết hạn sau 10 phút</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>consumed_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Đã dùng để đặt lại mật khẩu</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>requested_ip</code></td>
+            <td class="c-type"><code>INET</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">IP yêu cầu</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      </div>
+    </section>
+  </section>
+  <section class="service" id="svc-user">
+    <header class="svc-head">
+      <p class="eyebrow">Service 2 / 5</p>
+      <h2>User Service</h2>
+      <p class="svc-role">Định danh &amp; phân quyền: hồ sơ người dùng, vai trò, quyền chức năng, hồ sơ khách hàng và nhân viên.</p>
+      <dl class="svc-facts">
+        <div><dt>Schema</dt><dd><code>user_schema</code></dd></div>
+        <div><dt>Database (dev)</dt><dd><code>event-user-service</code></dd></div>
+        <div><dt>Cổng</dt><dd><code>8082</code></dd></div>
+        <div><dt>Số bảng</dt><dd>7 <span class="muted">(7 đã có · 0 đề xuất)</span></dd></div>
+      </dl>
+    </header>
+    <section class="group">
+      
+      <figure class="diagram">
+        <div class="scroll"><pre class="mermaid">
+erDiagram
+  users {
+    uuid id PK
+    varchar full_name
+    varchar username UK
+    varchar email UK
+    varchar phone
+    varchar status
+    uuid created_by
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  roles {
+    uuid id PK
+    varchar name
+    varchar code UK
+    text description
+    boolean is_system
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  user_roles {
+    uuid id PK
+    uuid user_id FK
+    uuid role_id FK
+    uuid created_by
+    timestamptz created_at
+  }
+  authorities {
+    uuid id PK
+    varchar name
+    varchar code UK
+    text description
+    uuid parent_id FK
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  role_authorities {
+    uuid id PK
+    uuid role_id FK
+    uuid authority_id FK
+    uuid created_by
+    timestamptz created_at
+  }
+  customers {
+    uuid id PK
+    uuid user_id FK, UK
+    varchar customer_type
+    varchar name
+    varchar contact_name
+    varchar email
+    varchar phone
+    text address
+    text note
+    uuid created_by
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  staff_profiles {
+    uuid id PK
+    uuid user_id FK, UK
+    varchar employee_code UK
+    varchar department
+    varchar position
+    varchar status
+    date joined_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  users ||--o{ user_roles : &quot;được gán&quot;
+  roles ||--o{ user_roles : &quot;gán cho&quot;
+  roles ||--o{ role_authorities : &quot;có quyền&quot;
+  authorities ||--o{ role_authorities : &quot;thuộc&quot;
+  authorities |o--o{ authorities : &quot;cha của&quot;
+  users |o--o| customers : &quot;liên kết&quot;
+  users ||--o| staff_profiles : &quot;hồ sơ nhân sự&quot;
+        </pre></div>
+        <figcaption>Sơ đồ ERD – Người dùng, vai trò &amp; hồ sơ · 7 bảng · ký hiệu crow's foot (||: đúng một, o|: không hoặc một, o{: không hoặc nhiều, |{: một hoặc nhiều)</figcaption>
+      </figure>
+      <div class="tables">
+      <article class="tcard" id="t-users">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>users</code></h4>
+            <span class="tlabel">Người dùng</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">ERD §4.2 · KT §6</span></div>
+        </header>
+        <p class="tdesc">Hồ sơ người dùng nội bộ và khách hàng. id trùng auth_accounts.user_id.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">—</td>
+            <td class="c-desc">Mã người dùng (do Auth cấp khi đăng ký)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>full_name</code></td>
+            <td class="c-type"><code>VARCHAR(160)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Họ tên</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>username</code><span class="key uk">UK</span></td>
+            <td class="c-type"><code>VARCHAR(80)</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Tên đăng nhập phụ, [a-z0-9_.-]</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>email</code><span class="key uk">UK</span></td>
+            <td class="c-type"><code>VARCHAR(254)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Email (duy nhất toàn hệ thống)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>phone</code></td>
+            <td class="c-type"><code>VARCHAR(30)</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Số điện thoại</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>status</code></td>
+            <td class="c-type"><code>VARCHAR(20)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">active · inactive · locked</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Người tạo (admin) hoặc NULL nếu tự đăng ký</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>updated_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm cập nhật</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      <article class="tcard" id="t-roles">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>roles</code></h4>
+            <span class="tlabel">Vai trò</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">ERD §4.1 · KT §6 · FR-06</span></div>
+        </header>
+        <p class="tdesc">Danh mục vai trò. Bổ sung manager (Quản lý) theo tài liệu yêu cầu.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã vai trò</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>name</code></td>
+            <td class="c-type"><code>VARCHAR(100)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Tên hiển thị</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>code</code><span class="key uk">UK</span></td>
+            <td class="c-type"><code>VARCHAR(80)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">admin · sales · cskh · manager · event_manager · event_staff · customer</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>description</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Mô tả</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>is_system</code></td>
+            <td class="c-type"><code>BOOLEAN</code></td>
+            <td class="c-cons">NOT NULL DEFAULT false</td>
+            <td class="c-desc">Vai trò hệ thống, không được xóa</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>updated_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm cập nhật</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      <article class="tcard" id="t-user_roles">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>user_roles</code></h4>
+            <span class="tlabel">Gán vai trò</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">KT §6</span></div>
+        </header>
+        <p class="tdesc">Một người có thể có nhiều vai trò (quan hệ n–n). Thay cho users.role_id của ERD v1.0.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã gán</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>user_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ users NOT NULL ON DELETE CASCADE</td>
+            <td class="c-desc">Người dùng</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>role_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ roles NOT NULL</td>
+            <td class="c-desc">Vai trò</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Người gán</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="extras"><li><span class="tag">Ràng buộc</span><code>UNIQUE (user_id, role_id)</code></li></ul>
+      </article>
+      <article class="tcard" id="t-authorities">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>authorities</code></h4>
+            <span class="tlabel">Quyền chức năng</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">KT §6 · NFR-02</span></div>
+        </header>
+        <p class="tdesc">Quyền dạng cây (parent_id), ví dụ user_manage, role_manage, customer_manage.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã quyền</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>name</code></td>
+            <td class="c-type"><code>VARCHAR(160)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Tên quyền</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>code</code><span class="key uk">UK</span></td>
+            <td class="c-type"><code>VARCHAR(100)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Mã quyền</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>description</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Mô tả</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>parent_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ authorities NULL</td>
+            <td class="c-desc">Quyền cha</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>updated_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm cập nhật</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      <article class="tcard" id="t-role_authorities">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>role_authorities</code></h4>
+            <span class="tlabel">Quyền của vai trò</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">KT §6</span></div>
+        </header>
+        <p class="tdesc">Gán quyền chức năng cho vai trò.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã gán</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>role_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ roles NOT NULL ON DELETE CASCADE</td>
+            <td class="c-desc">Vai trò</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>authority_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ authorities NOT NULL</td>
+            <td class="c-desc">Quyền</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Người gán</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="extras"><li><span class="tag">Ràng buộc</span><code>UNIQUE (role_id, authority_id)</code></li></ul>
+      </article>
+      <article class="tcard" id="t-customers">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>customers</code></h4>
+            <span class="tlabel">Hồ sơ khách hàng</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">ERD §4.4 · FR-07</span></div>
+        </header>
+        <p class="tdesc">Hồ sơ khách cá nhân/doanh nghiệp. Có thể chưa gắn tài khoản (khách gọi điện, CSKH tạo hộ).</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã hồ sơ khách hàng</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>user_id</code><span class="key fk">FK</span><span class="key uk">UK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ users NULL</td>
+            <td class="c-desc">Tài khoản khách (1 tài khoản – 0..1 hồ sơ)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>customer_type</code></td>
+            <td class="c-type"><code>VARCHAR(20)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">individual · organization</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>name</code></td>
+            <td class="c-type"><code>VARCHAR(200)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Tên khách hàng / doanh nghiệp</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>contact_name</code></td>
+            <td class="c-type"><code>VARCHAR(150)</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Người liên hệ</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>email</code></td>
+            <td class="c-type"><code>VARCHAR(254)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Email liên hệ</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>phone</code></td>
+            <td class="c-type"><code>VARCHAR(30)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Số điện thoại</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>address</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Địa chỉ</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>note</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Ghi chú của CSKH</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">CSKH tạo hồ sơ</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>updated_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm cập nhật</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      <article class="tcard" id="t-staff_profiles">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>staff_profiles</code></h4>
+            <span class="tlabel">Hồ sơ nhân viên</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">KT §6</span></div>
+        </header>
+        <p class="tdesc">Thông tin nhân sự nội bộ (mã nhân viên, phòng ban, chức danh).</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã hồ sơ</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>user_id</code><span class="key fk">FK</span><span class="key uk">UK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ users NOT NULL</td>
+            <td class="c-desc">Tài khoản nhân viên</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>employee_code</code><span class="key uk">UK</span></td>
+            <td class="c-type"><code>VARCHAR(50)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Mã nhân viên</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>department</code></td>
+            <td class="c-type"><code>VARCHAR(120)</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Phòng ban</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>position</code></td>
+            <td class="c-type"><code>VARCHAR(120)</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Chức danh</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>status</code></td>
+            <td class="c-type"><code>VARCHAR(20)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">active · inactive</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>joined_at</code></td>
+            <td class="c-type"><code>DATE</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Ngày vào làm</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>updated_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm cập nhật</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      </div>
+    </section>
+  </section>
+  <section class="service" id="svc-event">
+    <header class="svc-head">
+      <p class="eyebrow">Service 3 / 5</p>
+      <h2>Event Service</h2>
+      <p class="svc-role">Nghiệp vụ trung tâm: yêu cầu → tư vấn → đánh giá → báo giá → sự kiện → kế hoạch → công việc → chi phí, thanh toán, vấn đề → tổng kết.</p>
+      <dl class="svc-facts">
+        <div><dt>Schema</dt><dd><code>event_schema</code></dd></div>
+        <div><dt>Database (dev)</dt><dd><code>event-management</code></dd></div>
+        <div><dt>Cổng</dt><dd><code>8083</code></dd></div>
+        <div><dt>Số bảng</dt><dd>23 <span class="muted">(16 đã có · 7 đề xuất)</span></dd></div>
+      </dl>
+    </header>
+    <section class="group">
+      <h3>A. Yêu cầu, tư vấn &amp; đánh giá</h3>
+      <figure class="diagram">
+        <div class="scroll"><pre class="mermaid">
+erDiagram
+  event_requests {
+    uuid id PK
+    varchar request_code UK
+    uuid customer_id
+    uuid requester_user_id
+    uuid received_by
+    uuid assigned_manager_id
+    varchar requester_name
+    varchar requester_email
+    varchar requester_phone
+    varchar event_type
+    timestamptz expected_start_time
+    text expected_location
+    integer guest_count
+    bigint expected_budget
+    text special_requirements
+    varchar source
+    varchar priority
+    varchar status
+    text cancel_reason
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  consultation_logs {
+    uuid id PK
+    uuid event_request_id FK
+    uuid staff_id
+    varchar contact_result
+    text content
+    text customer_feedback
+    text next_action
+    timestamptz next_follow_up_at
+    varchar status_after
+    timestamptz created_at
+  }
+  request_evaluations {
+    uuid id PK
+    uuid event_request_id FK
+    uuid evaluated_by
+    varchar feasibility
+    text scope_note
+    text resource_note
+    text risk_note
+    bigint estimated_cost
+    text conclusion
+    boolean is_draft
+    timestamptz created_at
+  }
+  event_requests ||--o{ consultation_logs : &quot;có nhật ký&quot;
+  event_requests ||--o{ request_evaluations : &quot;được đánh giá&quot;
+        </pre></div>
+        <figcaption>Sơ đồ ERD – A. Yêu cầu, tư vấn &amp; đánh giá · 3 bảng · ký hiệu crow's foot (||: đúng một, o|: không hoặc một, o{: không hoặc nhiều, |{: một hoặc nhiều)</figcaption>
+      </figure>
+      <div class="tables">
+      <article class="tcard" id="t-event_requests">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>event_requests</code></h4>
+            <span class="tlabel">Yêu cầu / Hồ sơ sự kiện</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">ERD §4.5 · UC-01..04 · FR-08..12</span></div>
+        </header>
+        <p class="tdesc">Yêu cầu tổ chức sự kiện ban đầu, sau khi CSKH tiếp nhận trở thành Hồ sơ sự kiện.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã yêu cầu</td>
+          </tr>
+          <tr class="row-new">
+            <td class="c-name"><code>request_code</code><span class="key uk">UK</span><span class="mini new" title="Cột đề xuất bổ sung">+</span></td>
+            <td class="c-type"><code>VARCHAR(30)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Mã hiển thị YC-yyyy-nnnn</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>customer_id</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">→ user_schema.customers.id (CSKH liên kết khi tiếp nhận)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>requester_user_id</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">→ user_schema.users.id khi khách gửi lúc đã đăng nhập</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>received_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">→ users.id · Sales/CSKH tiếp nhận</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>assigned_manager_id</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">→ users.id · Quản lý đánh giá &amp; báo giá</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>requester_name</code></td>
+            <td class="c-type"><code>VARCHAR(150)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Tên người gửi</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>requester_email</code></td>
+            <td class="c-type"><code>VARCHAR(254)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Email người gửi</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>requester_phone</code></td>
+            <td class="c-type"><code>VARCHAR(32)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Số điện thoại người gửi</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>event_type</code></td>
+            <td class="c-type"><code>VARCHAR(100)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Loại sự kiện</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>expected_start_time</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Thời gian dự kiến (không ở quá khứ)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>expected_location</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Địa điểm dự kiến</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>guest_count</code></td>
+            <td class="c-type"><code>INTEGER</code></td>
+            <td class="c-cons">NULL CHECK &gt; 0</td>
+            <td class="c-desc">Số lượng khách</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>expected_budget</code></td>
+            <td class="c-type"><code>BIGINT</code></td>
+            <td class="c-cons">NULL CHECK ≥ 0</td>
+            <td class="c-desc">Ngân sách dự kiến (VND)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>special_requirements</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Yêu cầu đặc biệt</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>source</code></td>
+            <td class="c-type"><code>VARCHAR(30)</code></td>
+            <td class="c-cons">NOT NULL DEFAULT website</td>
+            <td class="c-desc">website · phone · email · fanpage · direct</td>
+          </tr>
+          <tr class="row-new">
+            <td class="c-name"><code>priority</code><span class="mini new" title="Cột đề xuất bổ sung">+</span></td>
+            <td class="c-type"><code>VARCHAR(10)</code></td>
+            <td class="c-cons">NOT NULL DEFAULT medium</td>
+            <td class="c-desc">low · medium · high (UC-04 xác định mức ưu tiên)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>status</code></td>
+            <td class="c-type"><code>VARCHAR(40)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">Xem bảng trạng thái Hồ sơ sự kiện</td>
+          </tr>
+          <tr class="row-new">
+            <td class="c-name"><code>cancel_reason</code><span class="mini new" title="Cột đề xuất bổ sung">+</span></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Lý do từ chối / hủy</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm gửi</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>updated_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm cập nhật</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="extras"><li><span class="tag">Index</span><code>(status, created_at DESC)</code></li><li><span class="tag">Index</span><code>(customer_id, created_at DESC)</code></li><li><span class="tag">Index</span><code>(assigned_manager_id, status)</code></li></ul>
+      </article>
+      <article class="tcard" id="t-consultation_logs">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>consultation_logs</code></h4>
+            <span class="tlabel">Nhật ký tư vấn</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">ERD §4.6 · UC-03 · FR-10</span></div>
+        </header>
+        <p class="tdesc">Mỗi lần Sales/CSKH trao đổi với khách hàng.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã nhật ký</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>event_request_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ event_requests NOT NULL ON DELETE CASCADE</td>
+            <td class="c-desc">Yêu cầu liên quan</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>staff_id</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id · CSKH ghi nhận</td>
+          </tr>
+          <tr class="row-new">
+            <td class="c-name"><code>contact_result</code><span class="mini new" title="Cột đề xuất bổ sung">+</span></td>
+            <td class="c-type"><code>VARCHAR(20)</code></td>
+            <td class="c-cons">NOT NULL DEFAULT reached</td>
+            <td class="c-desc">reached · unreachable (UC-03 “Không liên hệ được”)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>content</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Nội dung tư vấn</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>customer_feedback</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Phản hồi của khách</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>next_action</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Hành động tiếp theo</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>next_follow_up_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Lịch hẹn liên hệ</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>status_after</code></td>
+            <td class="c-type"><code>VARCHAR(40)</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Trạng thái hồ sơ sau tư vấn</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      <article class="tcard" id="t-request_evaluations">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>request_evaluations</code></h4>
+            <span class="tlabel">Đánh giá yêu cầu</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">ERD §4.7 · UC-04 · FR-12</span></div>
+        </header>
+        <p class="tdesc">Đánh giá khả thi trước khi lập báo giá; cho phép lưu nháp.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã đánh giá</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>event_request_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ event_requests NOT NULL ON DELETE CASCADE</td>
+            <td class="c-desc">Yêu cầu được đánh giá</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>evaluated_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id · Quản lý</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>feasibility</code></td>
+            <td class="c-type"><code>VARCHAR(30)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">feasible · need_more_info · not_feasible</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>scope_note</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Phạm vi dịch vụ đáp ứng</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>resource_note</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Nguồn lực cần thiết</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>risk_note</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Rủi ro</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>estimated_cost</code></td>
+            <td class="c-type"><code>BIGINT</code></td>
+            <td class="c-cons">NULL CHECK ≥ 0</td>
+            <td class="c-desc">Chi phí ước tính (VND)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>conclusion</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Kết luận</td>
+          </tr>
+          <tr class="row-new">
+            <td class="c-name"><code>is_draft</code><span class="mini new" title="Cột đề xuất bổ sung">+</span></td>
+            <td class="c-type"><code>BOOLEAN</code></td>
+            <td class="c-cons">NOT NULL DEFAULT false</td>
+            <td class="c-desc">Lưu nháp đánh giá (UC-04)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      </div>
+    </section>
+    <section class="group">
+      <h3>B. Báo giá</h3>
+      <figure class="diagram">
+        <div class="scroll"><pre class="mermaid">
+erDiagram
+  quotations {
+    uuid id PK
+    uuid event_request_id FK
+    uuid customer_id
+    uuid created_by
+    varchar quotation_code UK
+    integer version
+    bigint subtotal_amount
+    bigint discount_amount
+    smallint vat_rate
+    bigint total_amount
+    date valid_until
+    text payment_terms
+    text note
+    varchar status
+    timestamptz sent_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  quotation_items {
+    uuid id PK
+    uuid quotation_id FK
+    varchar item_name
+    text description
+    varchar unit
+    integer quantity
+    bigint unit_price
+    bigint total_price
+    smallint sort_order
+    text note
+  }
+  quotation_responses {
+    uuid id PK
+    uuid quotation_id FK
+    uuid customer_id
+    uuid responded_by
+    varchar response_type
+    text message
+    timestamptz created_at
+  }
+  event_requests ||--o{ quotations : &quot;có phiên bản&quot;
+  quotations ||--|{ quotation_items : &quot;gồm&quot;
+  quotations ||--o{ quotation_responses : &quot;nhận phản hồi&quot;
+        </pre></div>
+        <figcaption>Sơ đồ ERD – B. Báo giá · 3 bảng · ký hiệu crow's foot (||: đúng một, o|: không hoặc một, o{: không hoặc nhiều, |{: một hoặc nhiều)</figcaption>
+      </figure>
+      <div class="tables">
+      <article class="tcard" id="t-quotations">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>quotations</code></h4>
+            <span class="tlabel">Báo giá</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">ERD §4.8 · UC-05 · FR-13..17</span></div>
+        </header>
+        <p class="tdesc">Một yêu cầu có nhiều phiên bản báo giá. Tổng tiền = (tạm tính − chiết khấu) × (1 + VAT%).</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã báo giá</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>event_request_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ event_requests NOT NULL ON DELETE RESTRICT</td>
+            <td class="c-desc">Yêu cầu liên quan</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>customer_id</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">→ customers.id · khách nhận báo giá</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id · Quản lý lập</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>quotation_code</code><span class="key uk">UK</span></td>
+            <td class="c-type"><code>VARCHAR(50)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Mã báo giá theo phiên bản</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>version</code></td>
+            <td class="c-type"><code>INTEGER</code></td>
+            <td class="c-cons">NOT NULL CHECK &gt; 0</td>
+            <td class="c-desc">Phiên bản (FR-17)</td>
+          </tr>
+          <tr class="row-new">
+            <td class="c-name"><code>subtotal_amount</code><span class="mini new" title="Cột đề xuất bổ sung">+</span></td>
+            <td class="c-type"><code>BIGINT</code></td>
+            <td class="c-cons">NOT NULL CHECK ≥ 0</td>
+            <td class="c-desc">Tạm tính = Σ thành tiền hạng mục</td>
+          </tr>
+          <tr class="row-ext">
+            <td class="c-name"><code>discount_amount</code><span class="mini ext" title="Cột mở rộng đã triển khai">◆</span></td>
+            <td class="c-type"><code>BIGINT</code></td>
+            <td class="c-cons">NOT NULL DEFAULT 0 CHECK 0..subtotal</td>
+            <td class="c-desc">Chiết khấu (VND)</td>
+          </tr>
+          <tr class="row-ext">
+            <td class="c-name"><code>vat_rate</code><span class="mini ext" title="Cột mở rộng đã triển khai">◆</span></td>
+            <td class="c-type"><code>SMALLINT</code></td>
+            <td class="c-cons">NOT NULL DEFAULT 0 CHECK 0..20</td>
+            <td class="c-desc">Thuế VAT (%)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>total_amount</code></td>
+            <td class="c-type"><code>BIGINT</code></td>
+            <td class="c-cons">NOT NULL CHECK ≥ 0</td>
+            <td class="c-desc">Tổng thanh toán</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>valid_until</code></td>
+            <td class="c-type"><code>DATE</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Ngày hết hiệu lực</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>payment_terms</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Điều kiện thanh toán</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>note</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Ghi chú cho khách</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>status</code></td>
+            <td class="c-type"><code>VARCHAR(30)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">draft · sent · accepted · revision_requested · rejected · expired</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>sent_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Thời điểm gửi khách</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>updated_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm cập nhật</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="extras"><li><span class="tag">Ràng buộc</span><code>UNIQUE (event_request_id, version)</code></li></ul>
+      </article>
+      <article class="tcard" id="t-quotation_items">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>quotation_items</code></h4>
+            <span class="tlabel">Hạng mục báo giá</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">ERD §4.9</span></div>
+        </header>
+        <p class="tdesc">Chi tiết từng hạng mục dịch vụ.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã hạng mục</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>quotation_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ quotations NOT NULL ON DELETE CASCADE</td>
+            <td class="c-desc">Báo giá chứa hạng mục</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>item_name</code></td>
+            <td class="c-type"><code>VARCHAR(200)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Tên hạng mục</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>description</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Mô tả</td>
+          </tr>
+          <tr class="row-ext">
+            <td class="c-name"><code>unit</code><span class="mini ext" title="Cột mở rộng đã triển khai">◆</span></td>
+            <td class="c-type"><code>VARCHAR(30)</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Đơn vị tính (gói, người, suất…)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>quantity</code></td>
+            <td class="c-type"><code>INTEGER</code></td>
+            <td class="c-cons">NOT NULL CHECK &gt; 0</td>
+            <td class="c-desc">Số lượng</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>unit_price</code></td>
+            <td class="c-type"><code>BIGINT</code></td>
+            <td class="c-cons">NOT NULL CHECK ≥ 0</td>
+            <td class="c-desc">Đơn giá</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>total_price</code></td>
+            <td class="c-type"><code>BIGINT</code></td>
+            <td class="c-cons">NOT NULL CHECK ≥ 0</td>
+            <td class="c-desc">Thành tiền = số lượng × đơn giá (ERD gọi là amount)</td>
+          </tr>
+          <tr class="row-new">
+            <td class="c-name"><code>sort_order</code><span class="mini new" title="Cột đề xuất bổ sung">+</span></td>
+            <td class="c-type"><code>SMALLINT</code></td>
+            <td class="c-cons">NOT NULL DEFAULT 0</td>
+            <td class="c-desc">Thứ tự hiển thị</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>note</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Ghi chú</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      <article class="tcard" id="t-quotation_responses">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>quotation_responses</code></h4>
+            <span class="tlabel">Phản hồi báo giá</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">ERD §4.10 · UC-06 · FR-15</span></div>
+        </header>
+        <p class="tdesc">Khách hàng đồng ý / yêu cầu điều chỉnh / từ chối.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã phản hồi</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>quotation_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ quotations NOT NULL ON DELETE RESTRICT</td>
+            <td class="c-desc">Báo giá được phản hồi</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>customer_id</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">→ customers.id</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>responded_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id · tài khoản khách đã phản hồi</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>response_type</code></td>
+            <td class="c-type"><code>VARCHAR(30)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">accepted · revision_requested · rejected</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>message</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Nội dung phản hồi</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm phản hồi</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      </div>
+    </section>
+    <section class="group">
+      <h3>C. Sự kiện, kế hoạch &amp; công việc</h3>
+      <figure class="diagram">
+        <div class="scroll"><pre class="mermaid">
+erDiagram
+  events {
+    uuid id PK
+    varchar event_code UK
+    uuid event_request_id FK, UK
+    uuid quotation_id FK, UK
+    uuid customer_id
+    uuid customer_user_id
+    uuid created_by
+    uuid event_manager_id
+    varchar name
+    varchar event_type
+    timestamptz start_time
+    timestamptz end_time
+    text location
+    integer guest_count
+    bigint budget
+    bigint contract_value
+    varchar status
+    text status_reason
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  event_customer_snapshots {
+    uuid id PK
+    uuid event_id FK, UK
+    varchar customer_name
+    varchar contact_name
+    varchar email
+    varchar phone
+    text address
+    timestamptz created_at
+  }
+  event_plans {
+    uuid id PK
+    uuid event_id FK
+    integer version
+    varchar status
+    text summary
+    uuid submitted_by
+    timestamptz submitted_at
+    uuid reviewed_by
+    timestamptz reviewed_at
+    text review_note
+    timestamptz created_at
+  }
+  event_members {
+    uuid id PK
+    uuid event_id FK
+    uuid user_id
+    varchar role_in_event
+    uuid added_by
+    timestamptz joined_at
+  }
+  event_tasks {
+    uuid id PK
+    uuid event_id FK
+    uuid plan_id FK
+    varchar title
+    text description
+    varchar phase
+    varchar priority
+    timestamptz start_date
+    timestamptz due_date
+    smallint progress_percent
+    varchar status
+    boolean is_flagged
+    boolean is_customer_visible
+    uuid reviewed_by
+    timestamptz reviewed_at
+    uuid created_by
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  task_assignees {
+    uuid id PK
+    uuid task_id FK
+    uuid user_id
+    uuid assigned_by
+    text note
+    timestamptz assigned_at
+  }
+  task_progress_updates {
+    uuid id PK
+    uuid task_id FK
+    uuid updated_by
+    varchar old_status
+    varchar new_status
+    smallint old_progress
+    smallint new_progress
+    text note
+    timestamptz created_at
+  }
+  task_comments {
+    uuid id PK
+    uuid task_id FK
+    uuid author_id
+    varchar author_kind
+    text content
+    timestamptz created_at
+  }
+  event_requests ||--o| events : &quot;tạo thành&quot;
+  quotations ||--o| events : &quot;được chốt&quot;
+  events ||--|o event_customer_snapshots : &quot;lưu bản sao&quot;
+  events ||--o{ event_plans : &quot;có kế hoạch&quot;
+  events ||--o{ event_members : &quot;gồm&quot;
+  events ||--o{ event_tasks : &quot;có công việc&quot;
+  event_plans |o--o{ event_tasks : &quot;bao gồm&quot;
+  event_tasks ||--o{ task_assignees : &quot;giao cho&quot;
+  event_tasks ||--o{ task_progress_updates : &quot;ghi tiến độ&quot;
+  event_tasks ||--o{ task_comments : &quot;trao đổi&quot;
+        </pre></div>
+        <figcaption>Sơ đồ ERD – C. Sự kiện, kế hoạch &amp; công việc · 8 bảng · ký hiệu crow's foot (||: đúng một, o|: không hoặc một, o{: không hoặc nhiều, |{: một hoặc nhiều)</figcaption>
+      </figure>
+      <div class="tables">
+      <article class="tcard" id="t-events">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>events</code></h4>
+            <span class="tlabel">Sự kiện</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">ERD §4.11 · UC-07, UC-16 · FR-18, FR-19</span></div>
+        </header>
+        <p class="tdesc">Sự kiện chính thức, chỉ tạo khi báo giá ở trạng thái accepted.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã sự kiện</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>event_code</code><span class="key uk">UK</span></td>
+            <td class="c-type"><code>VARCHAR(50)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Mã hiển thị</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>event_request_id</code><span class="key fk">FK</span><span class="key uk">UK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ event_requests NOT NULL</td>
+            <td class="c-desc">Yêu cầu gốc (1 yêu cầu – 0..1 sự kiện)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>quotation_id</code><span class="key fk">FK</span><span class="key uk">UK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ quotations NOT NULL</td>
+            <td class="c-desc">Báo giá đã chốt</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>customer_id</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">→ customers.id · khách sở hữu sự kiện</td>
+          </tr>
+          <tr class="row-ext">
+            <td class="c-name"><code>customer_user_id</code><span class="mini ext" title="Cột mở rộng đã triển khai">◆</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">→ users.id · tài khoản khách được xem sự kiện</td>
+          </tr>
+          <tr class="row-new">
+            <td class="c-name"><code>created_by</code><span class="mini new" title="Cột đề xuất bổ sung">+</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id · Quản lý tạo sự kiện</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>event_manager_id</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id · Quản lý sự kiện phụ trách</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>name</code></td>
+            <td class="c-type"><code>VARCHAR(200)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Tên sự kiện</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>event_type</code></td>
+            <td class="c-type"><code>VARCHAR(100)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Loại sự kiện</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>start_time</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Bắt đầu</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>end_time</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NULL CHECK &gt; start_time</td>
+            <td class="c-desc">Kết thúc</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>location</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Địa điểm</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>guest_count</code></td>
+            <td class="c-type"><code>INTEGER</code></td>
+            <td class="c-cons">NULL CHECK &gt; 0</td>
+            <td class="c-desc">Số khách</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>budget</code></td>
+            <td class="c-type"><code>BIGINT</code></td>
+            <td class="c-cons">NULL CHECK ≥ 0</td>
+            <td class="c-desc">Ngân sách thực hiện</td>
+          </tr>
+          <tr class="row-new">
+            <td class="c-name"><code>contract_value</code><span class="mini new" title="Cột đề xuất bổ sung">+</span></td>
+            <td class="c-type"><code>BIGINT</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Giá trị hợp đồng = quotations.total_amount lúc chốt</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>status</code></td>
+            <td class="c-type"><code>VARCHAR(30)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">Xem bảng trạng thái Sự kiện</td>
+          </tr>
+          <tr class="row-new">
+            <td class="c-name"><code>status_reason</code><span class="mini new" title="Cột đề xuất bổ sung">+</span></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Lý do tạm dừng / hủy (UC-16)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>updated_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm cập nhật</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="extras"><li><span class="tag">Index</span><code>(event_manager_id, status)</code></li><li><span class="tag">Index</span><code>(customer_user_id)</code></li></ul>
+      </article>
+      <article class="tcard" id="t-event_customer_snapshots">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>event_customer_snapshots</code></h4>
+            <span class="tlabel">Ảnh chụp thông tin khách</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">ERD §4.12</span></div>
+        </header>
+        <p class="tdesc">Lưu thông tin khách tại thời điểm tạo sự kiện để giữ lịch sử khi hồ sơ khách thay đổi.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã snapshot</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>event_id</code><span class="key fk">FK</span><span class="key uk">UK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ events NOT NULL ON DELETE CASCADE</td>
+            <td class="c-desc">Sự kiện</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>customer_name</code></td>
+            <td class="c-type"><code>VARCHAR(200)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Tên khách lúc tạo</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>contact_name</code></td>
+            <td class="c-type"><code>VARCHAR(150)</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Người liên hệ</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>email</code></td>
+            <td class="c-type"><code>VARCHAR(254)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Email lúc tạo</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>phone</code></td>
+            <td class="c-type"><code>VARCHAR(32)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Điện thoại lúc tạo</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>address</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Địa chỉ lúc tạo</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      <article class="tcard" id="t-event_plans">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>event_plans</code></h4>
+            <span class="tlabel">Kế hoạch tổ chức</span>
+          </div>
+          <div class="tcard-meta"><span class="badge new">Đề xuất bổ sung</span><span class="source">UC-08, UC-09</span></div>
+        </header>
+        <p class="tdesc">Mỗi lần Quản lý sự kiện gửi kế hoạch là một phiên bản; Quản lý xác nhận hoặc yêu cầu chỉnh sửa.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã kế hoạch</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>event_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ events NOT NULL ON DELETE CASCADE</td>
+            <td class="c-desc">Sự kiện</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>version</code></td>
+            <td class="c-type"><code>INTEGER</code></td>
+            <td class="c-cons">NOT NULL CHECK &gt; 0</td>
+            <td class="c-desc">Phiên bản kế hoạch</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>status</code></td>
+            <td class="c-type"><code>VARCHAR(30)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">draft · pending_approval · approved · revision_requested</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>summary</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Tóm tắt kế hoạch</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>submitted_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">→ users.id · Quản lý sự kiện</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>submitted_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Thời điểm gửi duyệt</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>reviewed_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">→ users.id · Quản lý</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>reviewed_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Thời điểm duyệt</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>review_note</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Ý kiến khi yêu cầu chỉnh sửa</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="extras"><li><span class="tag">Ràng buộc</span><code>UNIQUE (event_id, version)</code></li></ul>
+      </article>
+      <article class="tcard" id="t-event_members">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>event_members</code></h4>
+            <span class="tlabel">Thành viên sự kiện</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">ERD §4.13</span></div>
+        </header>
+        <p class="tdesc">Nhân sự được tham gia và xem sự kiện (kiểm soát quyền xem).</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã thành viên</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>event_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ events NOT NULL ON DELETE CASCADE</td>
+            <td class="c-desc">Sự kiện</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>user_id</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id · nhân viên</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>role_in_event</code></td>
+            <td class="c-type"><code>VARCHAR(50)</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Vai trò trong sự kiện</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>added_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>joined_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm thêm</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="extras"><li><span class="tag">Ràng buộc</span><code>UNIQUE (event_id, user_id)</code></li></ul>
+      </article>
+      <article class="tcard" id="t-event_tasks">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>event_tasks</code></h4>
+            <span class="tlabel">Công việc (checklist)</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">ERD §4.14 · UC-08, UC-11, UC-12 · FR-20..26</span></div>
+        </header>
+        <p class="tdesc">Công việc theo 3 giai đoạn; thêm trạng thái chờ xác nhận hoàn thành (UC-12).</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã công việc</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>event_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ events NOT NULL ON DELETE CASCADE</td>
+            <td class="c-desc">Sự kiện</td>
+          </tr>
+          <tr class="row-new">
+            <td class="c-name"><code>plan_id</code><span class="key fk">FK</span><span class="mini new" title="Cột đề xuất bổ sung">+</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ event_plans NULL</td>
+            <td class="c-desc">Thuộc phiên bản kế hoạch</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>title</code></td>
+            <td class="c-type"><code>VARCHAR(200)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Tên công việc</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>description</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Mô tả / ghi chú thực hiện</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>phase</code></td>
+            <td class="c-type"><code>VARCHAR(30)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">before_event · during_event · after_event</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>priority</code></td>
+            <td class="c-type"><code>VARCHAR(20)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">low · medium · high</td>
+          </tr>
+          <tr class="row-new">
+            <td class="c-name"><code>start_date</code><span class="mini new" title="Cột đề xuất bổ sung">+</span></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Ngày bắt đầu</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>due_date</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Hạn hoàn thành</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>progress_percent</code></td>
+            <td class="c-type"><code>SMALLINT</code></td>
+            <td class="c-cons">NOT NULL DEFAULT 0 CHECK 0..100</td>
+            <td class="c-desc">= 100 khi và chỉ khi done</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>status</code></td>
+            <td class="c-type"><code>VARCHAR(30)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">todo · assigned · in_progress · pending_review · issue · done</td>
+          </tr>
+          <tr class="row-new">
+            <td class="c-name"><code>is_flagged</code><span class="mini new" title="Cột đề xuất bổ sung">+</span></td>
+            <td class="c-type"><code>BOOLEAN</code></td>
+            <td class="c-cons">NOT NULL DEFAULT false</td>
+            <td class="c-desc">Gắn cờ rủi ro (FR-24)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>is_customer_visible</code></td>
+            <td class="c-type"><code>BOOLEAN</code></td>
+            <td class="c-cons">NOT NULL DEFAULT false</td>
+            <td class="c-desc">Khách hàng được xem</td>
+          </tr>
+          <tr class="row-new">
+            <td class="c-name"><code>reviewed_by</code><span class="mini new" title="Cột đề xuất bổ sung">+</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">→ users.id · QLSK xác nhận hoàn thành</td>
+          </tr>
+          <tr class="row-new">
+            <td class="c-name"><code>reviewed_at</code><span class="mini new" title="Cột đề xuất bổ sung">+</span></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Thời điểm xác nhận</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>updated_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm cập nhật</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="extras"><li><span class="tag">Index</span><code>(event_id, status, due_date)</code></li></ul>
+      </article>
+      <article class="tcard" id="t-task_assignees">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>task_assignees</code></h4>
+            <span class="tlabel">Phân công</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">ERD §4.15 · UC-10 · FR-21</span></div>
+        </header>
+        <p class="tdesc">Một công việc giao cho nhiều nhân viên; là căn cứ quyền cập nhật công việc.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã phân công</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>task_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ event_tasks NOT NULL ON DELETE CASCADE</td>
+            <td class="c-desc">Công việc</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>user_id</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id · nhân viên thực hiện</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>assigned_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id · QLSK</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>note</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Ghi chú phân công</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>assigned_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm phân công</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="extras"><li><span class="tag">Ràng buộc</span><code>UNIQUE (task_id, user_id)</code></li><li><span class="tag">Index</span><code>(user_id, task_id)</code></li></ul>
+      </article>
+      <article class="tcard" id="t-task_progress_updates">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>task_progress_updates</code></h4>
+            <span class="tlabel">Lịch sử tiến độ</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">ERD §4.16 · UC-11 · FR-23</span></div>
+        </header>
+        <p class="tdesc">Mỗi lần nhân viên cập nhật trạng thái / phần trăm.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã cập nhật</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>task_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ event_tasks NOT NULL ON DELETE CASCADE</td>
+            <td class="c-desc">Công việc</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>updated_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>old_status</code></td>
+            <td class="c-type"><code>VARCHAR(30)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Trạng thái cũ</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>new_status</code></td>
+            <td class="c-type"><code>VARCHAR(30)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Trạng thái mới</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>old_progress</code></td>
+            <td class="c-type"><code>SMALLINT</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Tiến độ cũ</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>new_progress</code></td>
+            <td class="c-type"><code>SMALLINT</code></td>
+            <td class="c-cons">NOT NULL CHECK 0..100</td>
+            <td class="c-desc">Tiến độ mới</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>note</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Ghi chú</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      <article class="tcard" id="t-task_comments">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>task_comments</code></h4>
+            <span class="tlabel">Trao đổi trên công việc</span>
+          </div>
+          <div class="tcard-meta"><span class="badge new">Đề xuất bổ sung</span><span class="source">FR-25</span></div>
+        </header>
+        <p class="tdesc">Khách hàng góp ý với hạng mục chưa hoàn thành; nhân viên/QLSK trả lời.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã bình luận</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>task_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ event_tasks NOT NULL ON DELETE CASCADE</td>
+            <td class="c-desc">Công việc</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>author_id</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>author_kind</code></td>
+            <td class="c-type"><code>VARCHAR(20)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">staff · customer</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>content</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Nội dung (chặn khi công việc đã done – FR-25)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      </div>
+    </section>
+    <section class="group">
+      <h3>D. Chi phí, thanh toán, vấn đề &amp; tổng kết</h3>
+      <figure class="diagram">
+        <div class="scroll"><pre class="mermaid">
+erDiagram
+  cost_estimate_items {
+    uuid id PK
+    uuid event_id FK
+    uuid parent_id FK
+    varchar name
+    bigint estimated_amount
+    uuid quotation_item_id FK
+    uuid created_by
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  event_costs {
+    uuid id PK
+    uuid event_id FK
+    uuid estimate_item_id FK
+    uuid task_id FK
+    uuid recorded_by
+    varchar cost_name
+    varchar cost_type
+    bigint amount
+    date incurred_at
+    uuid receipt_document_id
+    text note
+    timestamptz created_at
+  }
+  payment_installments {
+    uuid id PK
+    uuid event_id FK
+    smallint installment_no
+    varchar name
+    bigint amount
+    date due_date
+    varchar status
+    bigint paid_amount
+    timestamptz paid_at
+    varchar payment_method
+    uuid proof_document_id
+    uuid confirmed_by
+    text note
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  event_issues {
+    uuid id PK
+    uuid event_id FK
+    uuid task_id FK
+    varchar title
+    text description
+    varchar source
+    varchar severity
+    varchar status
+    uuid reported_by
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  issue_resolutions {
+    uuid id PK
+    uuid issue_id FK
+    text solution
+    varchar result
+    varchar handled_by
+    timestamptz handled_at
+    text note
+    uuid recorded_by
+    timestamptz created_at
+  }
+  event_closures {
+    uuid event_id PK, FK
+    text result_note
+    text lessons_learned
+    bigint revenue
+    bigint total_cost
+    bigint profit
+    uuid completed_by
+    timestamptz completed_at
+  }
+  event_reviews {
+    uuid id PK
+    uuid event_id FK, UK
+    uuid customer_user_id
+    smallint rating
+    text comment
+    timestamptz created_at
+  }
+  status_histories {
+    uuid id PK
+    varchar entity_type
+    uuid entity_id
+    varchar old_status
+    varchar new_status
+    uuid actor_id
+    text note
+    timestamptz created_at
+  }
+  event_change_logs {
+    uuid id PK
+    uuid event_id FK
+    uuid changed_by
+    jsonb changes
+    timestamptz created_at
+  }
+  events ||--o{ cost_estimate_items : &quot;có dự toán&quot;
+  cost_estimate_items |o--o{ cost_estimate_items : &quot;gồm khoản&quot;
+  events ||--o{ event_costs : &quot;phát sinh&quot;
+  cost_estimate_items |o--o{ event_costs : &quot;được chi&quot;
+  event_tasks |o--o{ event_costs : &quot;tạo chi phí&quot;
+  events ||--o{ payment_installments : &quot;thu tiền&quot;
+  events ||--o{ event_issues : &quot;gặp&quot;
+  event_tasks |o--o{ event_issues : &quot;liên quan&quot;
+  event_issues ||--o{ issue_resolutions : &quot;xử lý&quot;
+  events ||--o| event_closures : &quot;tổng kết&quot;
+  events ||--o| event_reviews : &quot;được đánh giá&quot;
+  events ||--o{ event_change_logs : &quot;ghi thay đổi&quot;
+        </pre></div>
+        <figcaption>Sơ đồ ERD – D. Chi phí, thanh toán, vấn đề &amp; tổng kết · 9 bảng · ký hiệu crow's foot (||: đúng một, o|: không hoặc một, o{: không hoặc nhiều, |{: một hoặc nhiều)</figcaption>
+      </figure>
+      <div class="tables">
+      <article class="tcard" id="t-cost_estimate_items">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>cost_estimate_items</code></h4>
+            <span class="tlabel">Dự toán chi phí</span>
+          </div>
+          <div class="tcard-meta"><span class="badge new">Đề xuất bổ sung</span><span class="source">UC-13</span></div>
+        </header>
+        <p class="tdesc">Hạng mục và khoản dự toán của sự kiện (cây 2 cấp: hạng mục → khoản dự toán).</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã khoản dự toán</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>event_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ events NOT NULL ON DELETE CASCADE</td>
+            <td class="c-desc">Sự kiện</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>parent_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ cost_estimate_items NULL</td>
+            <td class="c-desc">Hạng mục cha (NULL nếu là hạng mục)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>name</code></td>
+            <td class="c-type"><code>VARCHAR(200)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Tên hạng mục / khoản</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>estimated_amount</code></td>
+            <td class="c-type"><code>BIGINT</code></td>
+            <td class="c-cons">NOT NULL DEFAULT 0 CHECK ≥ 0</td>
+            <td class="c-desc">Số tiền dự toán</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>quotation_item_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ quotation_items NULL</td>
+            <td class="c-desc">Hạng mục báo giá tương ứng</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id · QLSK</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>updated_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm cập nhật</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      <article class="tcard" id="t-event_costs">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>event_costs</code></h4>
+            <span class="tlabel">Chi phí thực tế</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">ERD §4.19 · UC-13 · FR-27, FR-28</span></div>
+        </header>
+        <p class="tdesc">Khoản chi đã ghi nhận; liên kết khoản dự toán để tính chênh lệch. Không có dự toán → chi phát sinh.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã chi phí</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>event_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ events NOT NULL ON DELETE CASCADE</td>
+            <td class="c-desc">Sự kiện</td>
+          </tr>
+          <tr class="row-new">
+            <td class="c-name"><code>estimate_item_id</code><span class="key fk">FK</span><span class="mini new" title="Cột đề xuất bổ sung">+</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ cost_estimate_items NULL</td>
+            <td class="c-desc">Khoản dự toán (NULL = phát sinh ngoài dự toán)</td>
+          </tr>
+          <tr class="row-new">
+            <td class="c-name"><code>task_id</code><span class="key fk">FK</span><span class="mini new" title="Cột đề xuất bổ sung">+</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ event_tasks NULL</td>
+            <td class="c-desc">Công việc phát sinh chi phí (FR-28)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>recorded_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>cost_name</code></td>
+            <td class="c-type"><code>VARCHAR(200)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Tên khoản chi</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>cost_type</code></td>
+            <td class="c-type"><code>VARCHAR(20)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">estimated · actual · extra</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>amount</code></td>
+            <td class="c-type"><code>BIGINT</code></td>
+            <td class="c-cons">NOT NULL CHECK ≥ 0</td>
+            <td class="c-desc">Số tiền</td>
+          </tr>
+          <tr class="row-new">
+            <td class="c-name"><code>incurred_at</code><span class="mini new" title="Cột đề xuất bổ sung">+</span></td>
+            <td class="c-type"><code>DATE</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Ngày phát sinh</td>
+          </tr>
+          <tr class="row-new">
+            <td class="c-name"><code>receipt_document_id</code><span class="mini new" title="Cột đề xuất bổ sung">+</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">→ file_schema.event_documents.id · hóa đơn/chứng từ</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>note</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Ghi chú</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm ghi nhận</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      <article class="tcard" id="t-payment_installments">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>payment_installments</code></h4>
+            <span class="tlabel">Đợt thanh toán</span>
+          </div>
+          <div class="tcard-meta"><span class="badge new">Đề xuất bổ sung</span><span class="source">UC-14</span></div>
+        </header>
+        <p class="tdesc">Các đợt thanh toán theo thỏa thuận; Kế toán xác nhận chứng từ.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã đợt thanh toán</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>event_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ events NOT NULL ON DELETE CASCADE</td>
+            <td class="c-desc">Sự kiện</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>installment_no</code></td>
+            <td class="c-type"><code>SMALLINT</code></td>
+            <td class="c-cons">NOT NULL CHECK &gt; 0</td>
+            <td class="c-desc">Thứ tự đợt</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>name</code></td>
+            <td class="c-type"><code>VARCHAR(150)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Ví dụ: Đặt cọc 40%</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>amount</code></td>
+            <td class="c-type"><code>BIGINT</code></td>
+            <td class="c-cons">NOT NULL CHECK &gt; 0</td>
+            <td class="c-desc">Số tiền phải thu</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>due_date</code></td>
+            <td class="c-type"><code>DATE</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Hạn thanh toán</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>status</code></td>
+            <td class="c-type"><code>VARCHAR(20)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">pending · paid · overdue</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>paid_amount</code></td>
+            <td class="c-type"><code>BIGINT</code></td>
+            <td class="c-cons">NULL CHECK ≥ 0</td>
+            <td class="c-desc">Số tiền đã thu</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>paid_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Ngày thu</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>payment_method</code></td>
+            <td class="c-type"><code>VARCHAR(30)</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">bank_transfer · cash · cheque</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>proof_document_id</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">→ file_schema.event_documents.id · chứng từ</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>confirmed_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">→ users.id · Kế toán xác nhận</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>note</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Ghi chú</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>updated_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm cập nhật</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="extras"><li><span class="tag">Ràng buộc</span><code>UNIQUE (event_id, installment_no)</code></li></ul>
+      </article>
+      <article class="tcard" id="t-event_issues">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>event_issues</code></h4>
+            <span class="tlabel">Vấn đề / rủi ro</span>
+          </div>
+          <div class="tcard-meta"><span class="badge new">Đề xuất bổ sung</span><span class="source">UC-15 · FR-24</span></div>
+        </header>
+        <p class="tdesc">Vấn đề, rủi ro phát sinh; có thể gắn với một công việc.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã vấn đề</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>event_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ events NOT NULL ON DELETE CASCADE</td>
+            <td class="c-desc">Sự kiện</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>task_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ event_tasks NULL</td>
+            <td class="c-desc">Công việc liên quan</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>title</code></td>
+            <td class="c-type"><code>VARCHAR(200)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Nội dung vấn đề</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>description</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Mô tả chi tiết</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>source</code></td>
+            <td class="c-type"><code>VARCHAR(100)</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Nguồn thông tin</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>severity</code></td>
+            <td class="c-type"><code>VARCHAR(20)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">low · medium · high · critical</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>status</code></td>
+            <td class="c-type"><code>VARCHAR(20)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">unresolved · resolved</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>reported_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id · người báo cáo/tiếp nhận</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>updated_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm cập nhật</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      <article class="tcard" id="t-issue_resolutions">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>issue_resolutions</code></h4>
+            <span class="tlabel">Lần ghi nhận xử lý</span>
+          </div>
+          <div class="tcard-meta"><span class="badge new">Đề xuất bổ sung</span><span class="source">UC-15</span></div>
+        </header>
+        <p class="tdesc">Mỗi lần ghi nhận phương án và kết quả xử lý (lưu lịch sử).</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã lần xử lý</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>issue_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ event_issues NOT NULL ON DELETE CASCADE</td>
+            <td class="c-desc">Vấn đề</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>solution</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Phương án đã thống nhất</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>result</code></td>
+            <td class="c-type"><code>VARCHAR(20)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">in_progress · resolved</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>handled_by</code></td>
+            <td class="c-type"><code>VARCHAR(150)</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Người/bộ phận thực hiện</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>handled_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Thời điểm xử lý</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>note</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Ghi chú</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>recorded_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      <article class="tcard" id="t-event_closures">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>event_closures</code></h4>
+            <span class="tlabel">Tổng kết sự kiện</span>
+          </div>
+          <div class="tcard-meta"><span class="badge new">Đề xuất bổ sung</span><span class="source">UC-18 · FR-29</span></div>
+        </header>
+        <p class="tdesc">Kết quả, doanh thu, chi phí, lợi nhuận cơ bản và đánh giá nội bộ khi hoàn tất.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>event_id</code><span class="key pk">PK</span><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ events</td>
+            <td class="c-desc">Sự kiện (1–0..1)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>result_note</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Kết quả thực hiện</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>lessons_learned</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Bài học kinh nghiệm</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>revenue</code></td>
+            <td class="c-type"><code>BIGINT</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Doanh thu (= giá trị hợp đồng)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>total_cost</code></td>
+            <td class="c-type"><code>BIGINT</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Tổng chi (thực tế + phát sinh)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>profit</code></td>
+            <td class="c-type"><code>BIGINT</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Lợi nhuận gộp = revenue − total_cost</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>completed_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id · QLSK</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>completed_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Thời điểm hoàn tất</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      <article class="tcard" id="t-event_reviews">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>event_reviews</code></h4>
+            <span class="tlabel">Đánh giá của khách</span>
+          </div>
+          <div class="tcard-meta"><span class="badge ext">Mở rộng so với tài liệu</span><span class="source">UC-18 (mở rộng)</span></div>
+        </header>
+        <p class="tdesc">Khách hàng chấm điểm sau khi sự kiện hoàn thành.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã đánh giá</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>event_id</code><span class="key fk">FK</span><span class="key uk">UK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ events NOT NULL</td>
+            <td class="c-desc">Sự kiện</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>customer_user_id</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>rating</code></td>
+            <td class="c-type"><code>SMALLINT</code></td>
+            <td class="c-cons">NOT NULL CHECK 1..5</td>
+            <td class="c-desc">Số sao</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>comment</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Nhận xét</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      <article class="tcard" id="t-status_histories">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>status_histories</code></h4>
+            <span class="tlabel">Lịch sử trạng thái</span>
+          </div>
+          <div class="tcard-meta"><span class="badge impl">Đã triển khai</span><span class="source">ERD §4.22 · FR-31 · NFR-12</span></div>
+        </header>
+        <p class="tdesc">Mọi lần chuyển trạng thái quan trọng (append-only).</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã lịch sử</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>entity_type</code></td>
+            <td class="c-type"><code>VARCHAR(30)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">event_request · quotation · event · event_plan · task · payment · issue</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>entity_id</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Bản ghi liên quan (tham chiếu đa hình)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>old_status</code></td>
+            <td class="c-type"><code>VARCHAR(40)</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Trạng thái cũ</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>new_status</code></td>
+            <td class="c-type"><code>VARCHAR(40)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Trạng thái mới</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>actor_id</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">→ users.id (NULL = hệ thống tự động)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>note</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Lý do / ghi chú</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="extras"><li><span class="tag">Index</span><code>(entity_type, entity_id, created_at DESC)</code></li></ul>
+      </article>
+      <article class="tcard" id="t-event_change_logs">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>event_change_logs</code></h4>
+            <span class="tlabel">Nhật ký sửa thông tin sự kiện</span>
+          </div>
+          <div class="tcard-meta"><span class="badge ext">Mở rộng so với tài liệu</span><span class="source">FR-31 (mở rộng)</span></div>
+        </header>
+        <p class="tdesc">Lưu các trường thay đổi khi cập nhật thông tin sự kiện (JSONB trước/sau).</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã nhật ký</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>event_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ events NOT NULL ON DELETE CASCADE</td>
+            <td class="c-desc">Sự kiện</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>changed_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>changes</code></td>
+            <td class="c-type"><code>JSONB</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">{ field: [cũ, mới] }</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      </div>
+    </section>
+  </section>
+  <section class="service" id="svc-file">
+    <header class="svc-head">
+      <p class="eyebrow">Service 4 / 5</p>
+      <h2>File Service</h2>
+      <p class="svc-role">Lưu file vật lý &amp; metadata. Tách riêng minh chứng công việc và tài liệu hành chính của sự kiện.</p>
+      <dl class="svc-facts">
+        <div><dt>Schema</dt><dd><code>file_schema</code></dd></div>
+        <div><dt>Database (dev)</dt><dd><code>event-file-service</code></dd></div>
+        <div><dt>Cổng</dt><dd><code>8084</code></dd></div>
+        <div><dt>Số bảng</dt><dd>3 <span class="muted">(0 đã có · 3 đề xuất)</span></dd></div>
+      </dl>
+    </header>
+    <section class="group">
+      
+      <figure class="diagram">
+        <div class="scroll"><pre class="mermaid">
+erDiagram
+  files {
+    uuid id PK
+    varchar original_name
+    varchar stored_name UK
+    text file_url
+    varchar storage_provider
+    varchar mime_type
+    varchar file_type
+    bigint file_size
+    char checksum
+    uuid uploaded_by
+    timestamptz uploaded_at
+  }
+  task_evidences {
+    uuid id PK
+    uuid task_id
+    uuid progress_update_id
+    uuid file_id FK
+    text description
+    uuid uploaded_by
+    timestamptz uploaded_at
+  }
+  event_documents {
+    uuid id PK
+    uuid event_id
+    uuid file_id FK
+    varchar document_type
+    varchar title
+    text description
+    boolean is_customer_visible
+    uuid uploaded_by
+    timestamptz uploaded_at
+  }
+  files ||--o{ task_evidences : &quot;làm minh chứng&quot;
+  files ||--o{ event_documents : &quot;là tài liệu&quot;
+        </pre></div>
+        <figcaption>Sơ đồ ERD – File, minh chứng &amp; tài liệu · 3 bảng · ký hiệu crow's foot (||: đúng một, o|: không hoặc một, o{: không hoặc nhiều, |{: một hoặc nhiều)</figcaption>
+      </figure>
+      <div class="tables">
+      <article class="tcard" id="t-files">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>files</code></h4>
+            <span class="tlabel">File</span>
+          </div>
+          <div class="tcard-meta"><span class="badge new">Đề xuất bổ sung</span><span class="source">KT §6 (File Service)</span></div>
+        </header>
+        <p class="tdesc">Metadata chung của mọi file tải lên.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã file</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>original_name</code></td>
+            <td class="c-type"><code>VARCHAR(255)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Tên file gốc</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>stored_name</code><span class="key uk">UK</span></td>
+            <td class="c-type"><code>VARCHAR(255)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Tên lưu trữ (UUID + phần mở rộng)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>file_url</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Đường dẫn truy cập</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>storage_provider</code></td>
+            <td class="c-type"><code>VARCHAR(30)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">local · s3 · minio</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>mime_type</code></td>
+            <td class="c-type"><code>VARCHAR(100)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Kiểu MIME (đã kiểm tra nội dung)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>file_type</code></td>
+            <td class="c-type"><code>VARCHAR(20)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">image · pdf · excel · docx</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>file_size</code></td>
+            <td class="c-type"><code>BIGINT</code></td>
+            <td class="c-cons">NOT NULL CHECK &gt; 0</td>
+            <td class="c-desc">Dung lượng (byte), giới hạn 20 MB</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>checksum</code></td>
+            <td class="c-type"><code>CHAR(64)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">SHA-256 nội dung</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>uploaded_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>uploaded_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tải lên</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      <article class="tcard" id="t-task_evidences">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>task_evidences</code></h4>
+            <span class="tlabel">Minh chứng công việc</span>
+          </div>
+          <div class="tcard-meta"><span class="badge new">Đề xuất bổ sung</span><span class="source">ERD §4.17 · UC-11, UC-12</span></div>
+        </header>
+        <p class="tdesc">Ảnh/PDF/Excel chứng minh công việc đã làm, có thể gắn với một lần cập nhật tiến độ.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã minh chứng</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>task_id</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ event_schema.event_tasks.id</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>progress_update_id</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">→ event_schema.task_progress_updates.id</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>file_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ files NOT NULL</td>
+            <td class="c-desc">File</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>description</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Mô tả minh chứng</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>uploaded_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id · nhân viên</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>uploaded_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tải lên</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="extras"><li><span class="tag">Index</span><code>(task_id)</code></li></ul>
+      </article>
+      <article class="tcard" id="t-event_documents">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>event_documents</code></h4>
+            <span class="tlabel">Tài liệu sự kiện</span>
+          </div>
+          <div class="tcard-meta"><span class="badge new">Đề xuất bổ sung</span><span class="source">ERD §4.18</span></div>
+        </header>
+        <p class="tdesc">Hợp đồng, hóa đơn, biên bản, kịch bản, danh sách khách mời…</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã tài liệu</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>event_id</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ event_schema.events.id</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>file_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ files NOT NULL</td>
+            <td class="c-desc">File</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>document_type</code></td>
+            <td class="c-type"><code>VARCHAR(30)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">contract · invoice · acceptance_minutes · quotation_file · script · guest_list · payment_proof · other</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>title</code></td>
+            <td class="c-type"><code>VARCHAR(200)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Tiêu đề</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>description</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Mô tả</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>is_customer_visible</code></td>
+            <td class="c-type"><code>BOOLEAN</code></td>
+            <td class="c-cons">NOT NULL DEFAULT false</td>
+            <td class="c-desc">Khách hàng được xem</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>uploaded_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>uploaded_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tải lên</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="extras"><li><span class="tag">Index</span><code>(event_id, document_type)</code></li></ul>
+      </article>
+      </div>
+    </section>
+  </section>
+  <section class="service" id="svc-notify">
+    <header class="svc-head">
+      <p class="eyebrow">Service 5 / 5</p>
+      <h2>Notification Service</h2>
+      <p class="svc-role">Thông báo trong hệ thống và email. Event Service gọi HTTP khi có sự kiện nghiệp vụ (MVP), mở rộng bằng message broker.</p>
+      <dl class="svc-facts">
+        <div><dt>Schema</dt><dd><code>notification_schema</code></dd></div>
+        <div><dt>Database (dev)</dt><dd><code>event-notification-service</code></dd></div>
+        <div><dt>Cổng</dt><dd><code>8085</code></dd></div>
+        <div><dt>Số bảng</dt><dd>3 <span class="muted">(0 đã có · 3 đề xuất)</span></dd></div>
+      </dl>
+    </header>
+    <section class="group">
+      
+      <figure class="diagram">
+        <div class="scroll"><pre class="mermaid">
+erDiagram
+  notification_templates {
+    uuid id PK
+    varchar code UK
+    varchar name
+    varchar channel
+    varchar subject_template
+    text body_template
+    varchar status
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  notifications {
+    uuid id PK
+    uuid user_id
+    uuid template_id FK
+    varchar title
+    text content
+    varchar type
+    varchar reference_type
+    uuid reference_id
+    boolean is_read
+    timestamptz read_at
+    timestamptz created_at
+  }
+  email_logs {
+    uuid id PK
+    uuid template_id FK
+    uuid triggered_by
+    varchar recipient_email
+    varchar subject
+    text content
+    varchar status
+    text error_message
+    smallint retry_count
+    varchar reference_type
+    uuid reference_id
+    timestamptz sent_at
+    timestamptz created_at
+  }
+  notification_templates |o--o{ notifications : &quot;dùng cho&quot;
+  notification_templates |o--o{ email_logs : &quot;dùng cho&quot;
+        </pre></div>
+        <figcaption>Sơ đồ ERD – Thông báo &amp; email · 3 bảng · ký hiệu crow's foot (||: đúng một, o|: không hoặc một, o{: không hoặc nhiều, |{: một hoặc nhiều)</figcaption>
+      </figure>
+      <div class="tables">
+      <article class="tcard" id="t-notification_templates">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>notification_templates</code></h4>
+            <span class="tlabel">Mẫu thông báo</span>
+          </div>
+          <div class="tcard-meta"><span class="badge new">Đề xuất bổ sung</span><span class="source">KT §6</span></div>
+        </header>
+        <p class="tdesc">Mẫu nội dung theo mã sự kiện nghiệp vụ (ví dụ QUOTATION_SENT).</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã mẫu</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>code</code><span class="key uk">UK</span></td>
+            <td class="c-type"><code>VARCHAR(80)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Mã mẫu</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>name</code></td>
+            <td class="c-type"><code>VARCHAR(150)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Tên mẫu</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>channel</code></td>
+            <td class="c-type"><code>VARCHAR(20)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">in_app · email</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>subject_template</code></td>
+            <td class="c-type"><code>VARCHAR(250)</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Tiêu đề (email)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>body_template</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Nội dung có biến {{...}}</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>status</code></td>
+            <td class="c-type"><code>VARCHAR(20)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">active · inactive</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>updated_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm cập nhật</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      <article class="tcard" id="t-notifications">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>notifications</code></h4>
+            <span class="tlabel">Thông báo</span>
+          </div>
+          <div class="tcard-meta"><span class="badge new">Đề xuất bổ sung</span><span class="source">ERD §4.20</span></div>
+        </header>
+        <p class="tdesc">Thông báo gửi tới từng người dùng.</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã thông báo</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>user_id</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">→ users.id · người nhận</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>template_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ notification_templates NULL</td>
+            <td class="c-desc">Mẫu đã dùng</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>title</code></td>
+            <td class="c-type"><code>VARCHAR(200)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Tiêu đề</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>content</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Nội dung</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>type</code></td>
+            <td class="c-type"><code>VARCHAR(30)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">request · quotation · event · task · payment · system</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>reference_type</code></td>
+            <td class="c-type"><code>VARCHAR(50)</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Loại đối tượng liên quan</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>reference_id</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">ID đối tượng liên quan</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>is_read</code></td>
+            <td class="c-type"><code>BOOLEAN</code></td>
+            <td class="c-cons">NOT NULL DEFAULT false</td>
+            <td class="c-desc">Đã đọc</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>read_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Thời điểm đọc</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="extras"><li><span class="tag">Index</span><code>(user_id, is_read, created_at DESC)</code></li></ul>
+      </article>
+      <article class="tcard" id="t-email_logs">
+        <header class="tcard-head">
+          <div class="tcard-title">
+            <h4><code>email_logs</code></h4>
+            <span class="tlabel">Nhật ký email</span>
+          </div>
+          <div class="tcard-meta"><span class="badge new">Đề xuất bổ sung</span><span class="source">ERD §4.21</span></div>
+        </header>
+        <p class="tdesc">Mọi email gửi cho khách hàng/nhân viên, kể cả lỗi (quy tắc dữ liệu §6).</p>
+        <div class="scroll">
+          <table class="dict">
+            <thead><tr><th>Cột</th><th>Kiểu dữ liệu</th><th>Ràng buộc</th><th>Mô tả</th></tr></thead>
+            <tbody>
+          <tr>
+            <td class="c-name"><code>id</code><span class="key pk">PK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">DEFAULT gen_random_uuid()</td>
+            <td class="c-desc">Mã email log</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>template_id</code><span class="key fk">FK</span></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">→ notification_templates NULL</td>
+            <td class="c-desc">Mẫu đã dùng</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>triggered_by</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">→ users.id (NULL = hệ thống)</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>recipient_email</code></td>
+            <td class="c-type"><code>VARCHAR(254)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Người nhận</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>subject</code></td>
+            <td class="c-type"><code>VARCHAR(250)</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Tiêu đề</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>content</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NOT NULL</td>
+            <td class="c-desc">Nội dung</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>status</code></td>
+            <td class="c-type"><code>VARCHAR(20)</code></td>
+            <td class="c-cons">NOT NULL CHECK</td>
+            <td class="c-desc">pending · sent · failed</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>error_message</code></td>
+            <td class="c-type"><code>TEXT</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Lỗi khi gửi thất bại</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>retry_count</code></td>
+            <td class="c-type"><code>SMALLINT</code></td>
+            <td class="c-cons">NOT NULL DEFAULT 0</td>
+            <td class="c-desc">Số lần gửi lại</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>reference_type</code></td>
+            <td class="c-type"><code>VARCHAR(50)</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Đối tượng liên quan</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>reference_id</code></td>
+            <td class="c-type"><code>UUID</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">ID đối tượng</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>sent_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NULL</td>
+            <td class="c-desc">Gửi thành công lúc</td>
+          </tr>
+          <tr>
+            <td class="c-name"><code>created_at</code></td>
+            <td class="c-type"><code>TIMESTAMPTZ</code></td>
+            <td class="c-cons">NOT NULL DEFAULT now()</td>
+            <td class="c-desc">Thời điểm tạo</td>
+          </tr>
+            </tbody>
+          </table>
+        </div>
+        
+      </article>
+      </div>
+    </section>
+  </section>
+
+    <section class="block" id="tham-chieu">
+      <p class="eyebrow">KT §7</p>
+      <h2>Tham chiếu liên service</h2>
+      <div class="plain scroll"><table>
+        <thead><tr><th>Cột tham chiếu</th><th>Trỏ tới</th><th>Cách đảm bảo nhất quán</th></tr></thead>
+        <tbody><tr><td><code>auth_schema.auth_accounts.user_id</code></td><td><code>user_schema.users.id</code></td><td>Cùng một UUID, Auth gọi POST /internal/users khi đăng ký; lỗi thì hủy tài khoản Auth (bù trừ)</td></tr><tr><td><code>event_schema.event_requests.customer_id</code></td><td><code>user_schema.customers.id</code></td><td>CSKH liên kết hồ sơ khách khi tiếp nhận</td></tr><tr><td><code>event_schema.*.received_by, assigned_manager_id, event_manager_id, user_id, *_by</code></td><td><code>user_schema.users.id</code></td><td>Event Service lấy tên/vai trò qua GET /users/{id}, /directory</td></tr><tr><td><code>event_schema.events.customer_user_id</code></td><td><code>user_schema.users.id</code></td><td>Quyền xem sự kiện của khách (UC-17)</td></tr><tr><td><code>file_schema.task_evidences.task_id / progress_update_id</code></td><td><code>event_schema.event_tasks.id / task_progress_updates.id</code></td><td>Event Service kiểm tra quyền trước khi cấp URL tải lên</td></tr><tr><td><code>file_schema.event_documents.event_id</code></td><td><code>event_schema.events.id</code></td><td>Hợp đồng, hóa đơn, chứng từ thanh toán</td></tr><tr><td><code>event_schema.event_costs.receipt_document_id, payment_installments.proof_document_id</code></td><td><code>file_schema.event_documents.id</code></td><td>Hóa đơn / chứng từ (UC-13, UC-14)</td></tr><tr><td><code>notification_schema.notifications.user_id</code></td><td><code>user_schema.users.id</code></td><td>Người nhận thông báo</td></tr><tr><td><code>notification_schema.*.reference_type + reference_id</code></td><td><code>event_schema.* (đa hình)</code></td><td>Đường dẫn mở đúng màn hình nghiệp vụ</td></tr></tbody>
+      </table></div>
+    </section>
+
+    <section class="block" id="trang-thai">
+      <p class="eyebrow">Use Case v2.0 · Bảng trạng thái</p>
+      <h2>Ánh xạ trạng thái tài liệu ↔ mã lưu trong database</h2>
+      <p class="lede">Use Case gọi chung “Hồ sơ sự kiện” cho cả giai đoạn yêu cầu và sự kiện. Dữ liệu tách làm hai bảng: trạng thái 1–9 nằm ở <code>event_requests</code>, 10–17 nằm ở <code>events</code> sau khi sự kiện được tạo.</p>
+      <div class="status-grid">
+        <div class="plain"><h3>Hồ sơ sự kiện (event_requests.status → events.status)</h3><table>
+          <thead><tr><th>#</th><th>Trạng thái (tài liệu)</th><th>Bảng</th><th>Mã lưu trữ</th></tr></thead>
+          <tbody><tr><td>1</td><td>Chờ tiếp nhận</td><td><code>event_requests</code></td><td><code>new</code></td></tr><tr><td>2</td><td>Đã tiếp nhận</td><td><code>event_requests</code></td><td><code>received</code></td></tr><tr><td>3</td><td>Đang cập nhật</td><td><code>event_requests</code></td><td><code>consulting</code></td></tr><tr><td>4</td><td>Chờ đánh giá</td><td><code>event_requests</code></td><td><code>qualified → assigned_to_manager</code></td></tr><tr><td>5</td><td>Đang đánh giá</td><td><code>event_requests</code></td><td><code>assigned_to_manager (+ request_evaluations.is_draft)</code></td></tr><tr><td>6</td><td>Chờ khách hàng xác nhận/cập nhật</td><td><code>event_requests</code></td><td><code>awaiting_customer · revision_requested</code></td></tr><tr><td>7</td><td>Từ chối</td><td><code>event_requests</code></td><td><code>rejected</code></td></tr><tr><td>8</td><td>Chờ lập báo giá</td><td><code>event_requests</code></td><td><code>quoted (đã có báo giá nháp)</code></td></tr><tr><td>9</td><td>Đã xác nhận báo giá</td><td><code>event_requests</code></td><td><code>accepted → event_created</code></td></tr><tr><td>10</td><td>Chờ lập kế hoạch</td><td><code>events</code></td><td><code>waiting_plan</code></td></tr><tr><td>11</td><td>Chờ xác nhận kế hoạch</td><td><code>events</code></td><td><code>plan_review (event_plans.status = pending_approval)</code></td></tr><tr><td>12</td><td>Đã xác nhận kế hoạch</td><td><code>events</code></td><td><code>plan_approved</code></td></tr><tr><td>13</td><td>Chờ phân công</td><td><code>events</code></td><td><code>assigned</code></td></tr><tr><td>14</td><td>Đang thực hiện</td><td><code>events</code></td><td><code>in_progress</code></td></tr><tr><td>15</td><td>Tạm dừng</td><td><code>events</code></td><td><code>paused</code></td></tr><tr><td>16</td><td>Hoàn thành</td><td><code>events</code></td><td><code>completed</code></td></tr><tr><td>17</td><td>Đã hủy</td><td><code>event_requests / events</code></td><td><code>closed / cancelled</code></td></tr></tbody>
+        </table></div>
+        <div class="plain"><h3>Báo giá (quotations.status)</h3><table>
+          <thead><tr><th>#</th><th>Trạng thái (tài liệu)</th><th>Bảng</th><th>Mã lưu trữ</th></tr></thead>
+          <tbody><tr><td>–</td><td>Nháp</td><td><code>quotations</code></td><td><code>draft</code></td></tr><tr><td>1</td><td>Chờ xác nhận</td><td><code>quotations</code></td><td><code>sent</code></td></tr><tr><td>2</td><td>Yêu cầu điều chỉnh</td><td><code>quotations</code></td><td><code>revision_requested</code></td></tr><tr><td>3</td><td>Đã xác nhận</td><td><code>quotations</code></td><td><code>accepted</code></td></tr><tr><td>4</td><td>Đã từ chối</td><td><code>quotations</code></td><td><code>rejected</code></td></tr><tr><td>5</td><td>Hết hiệu lực</td><td><code>quotations</code></td><td><code>expired</code></td></tr></tbody>
+        </table></div>
+        <div class="plain"><h3>Kế hoạch (event_plans.status)</h3><table>
+          <thead><tr><th>#</th><th>Trạng thái (tài liệu)</th><th>Bảng</th><th>Mã lưu trữ</th></tr></thead>
+          <tbody><tr><td>1</td><td>Chờ xác nhận</td><td><code>event_plans</code></td><td><code>pending_approval</code></td></tr><tr><td>2</td><td>Đã xác nhận</td><td><code>event_plans</code></td><td><code>approved</code></td></tr><tr><td>3</td><td>Yêu cầu chỉnh sửa</td><td><code>event_plans</code></td><td><code>revision_requested</code></td></tr></tbody>
+        </table></div>
+        <div class="plain"><h3>Công việc (event_tasks.status)</h3><table>
+          <thead><tr><th>#</th><th>Trạng thái (tài liệu)</th><th>Bảng</th><th>Mã lưu trữ</th></tr></thead>
+          <tbody><tr><td>1</td><td>Chưa phân công</td><td><code>event_tasks</code></td><td><code>todo</code></td></tr><tr><td>2</td><td>Chưa thực hiện</td><td><code>event_tasks</code></td><td><code>assigned</code></td></tr><tr><td>3</td><td>Đang thực hiện</td><td><code>event_tasks</code></td><td><code>in_progress</code></td></tr><tr><td>4</td><td>Chờ xác nhận hoàn thành</td><td><code>event_tasks</code></td><td><code>pending_review</code></td></tr><tr><td>5</td><td>Gặp vấn đề</td><td><code>event_tasks</code></td><td><code>issue</code></td></tr><tr><td>6</td><td>Hoàn thành</td><td><code>event_tasks</code></td><td><code>done</code></td></tr></tbody>
+        </table></div>
+        <div class="plain"><h3>Thanh toán &amp; vấn đề</h3><table>
+          <thead><tr><th>#</th><th>Trạng thái (tài liệu)</th><th>Bảng</th><th>Mã lưu trữ</th></tr></thead>
+          <tbody><tr><td>–</td><td>Chờ thanh toán / Đã thanh toán / Quá hạn</td><td><code>payment_installments</code></td><td><code>pending · paid · overdue</code></td></tr><tr><td>–</td><td>Chưa giải quyết / Đã xử lý</td><td><code>event_issues</code></td><td><code>unresolved · resolved</code></td></tr></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <section class="block" id="truy-vet">
+      <p class="eyebrow">Truy vết</p>
+      <h2>Yêu cầu chức năng → bảng dữ liệu</h2>
+      <div class="plain scroll"><table>
+        <thead><tr><th>Mã</th><th>Chức năng</th><th>Bảng</th></tr></thead>
+        <tbody><tr><td><code>FR-01..04</code></td><td>Đăng ký, đăng nhập, đăng xuất, quên mật khẩu</td><td><code>auth_accounts, refresh_tokens, login_attempts, password_reset_otps</code></td></tr><tr><td><code>FR-05, FR-06</code></td><td>Quản lý tài khoản, vai trò</td><td><code>users, roles, user_roles, authorities, role_authorities</code></td></tr><tr><td><code>FR-07</code></td><td>Quản lý khách hàng</td><td><code>customers</code></td></tr><tr><td><code>UC-01..03 · FR-08..11</code></td><td>Gửi, tiếp nhận, tư vấn, chuyển yêu cầu</td><td><code>event_requests, consultation_logs</code></td></tr><tr><td><code>UC-04 · FR-12</code></td><td>Đánh giá yêu cầu</td><td><code>request_evaluations</code></td></tr><tr><td><code>UC-05, UC-06 · FR-13..17</code></td><td>Báo giá, phản hồi, phiên bản</td><td><code>quotations, quotation_items, quotation_responses</code></td></tr><tr><td><code>UC-07 · FR-18, FR-19</code></td><td>Tạo sự kiện, giao QLSK</td><td><code>events, event_customer_snapshots</code></td></tr><tr><td><code>UC-08, UC-09 · FR-20</code></td><td>Lập &amp; xác nhận kế hoạch</td><td><code>event_plans, event_tasks</code></td></tr><tr><td><code>UC-10 · FR-21</code></td><td>Phân công</td><td><code>task_assignees, event_members</code></td></tr><tr><td><code>UC-11, UC-12 · FR-22..24, FR-26</code></td><td>Thực hiện, xác nhận hoàn thành, báo vấn đề</td><td><code>event_tasks, task_progress_updates, task_evidences</code></td></tr><tr><td><code>FR-25 · UC-17</code></td><td>Khách theo dõi &amp; góp ý</td><td><code>event_tasks (is_customer_visible), task_comments</code></td></tr><tr><td><code>UC-13 · FR-27, FR-28</code></td><td>Dự toán &amp; chi phí thực tế</td><td><code>cost_estimate_items, event_costs, event_documents</code></td></tr><tr><td><code>UC-14</code></td><td>Thanh toán của khách hàng</td><td><code>payment_installments, event_documents</code></td></tr><tr><td><code>UC-15</code></td><td>Vấn đề &amp; phương án xử lý</td><td><code>event_issues, issue_resolutions</code></td></tr><tr><td><code>UC-16</code></td><td>Quản lý trạng thái sự kiện</td><td><code>events.status, status_histories</code></td></tr><tr><td><code>UC-18 · FR-29</code></td><td>Tổng kết sự kiện</td><td><code>event_closures, event_reviews</code></td></tr><tr><td><code>FR-30</code></td><td>Báo cáo tổng quan</td><td><code>Truy vấn tổng hợp event_requests, quotations, events, event_costs</code></td></tr><tr><td><code>FR-31 · NFR-12</code></td><td>Lịch sử thao tác</td><td><code>status_histories, event_change_logs, login_attempts</code></td></tr><tr><td><code>Quy tắc §6</code></td><td>Thông báo &amp; email</td><td><code>notifications, email_logs, notification_templates</code></td></tr></tbody>
+      </table></div>
+    </section>
+
+    <section class="block" id="thay-doi">
+      <p class="eyebrow">Lộ trình triển khai</p>
+      <h2>Thay đổi cần migration so với code hiện tại</h2>
+      <p class="lede">14 bảng mới và 19 cột mới cần thêm để dữ liệu đáp ứng đủ Use Case. Thêm bằng migration mới, không sửa migration cũ.</p>
+      <h3 style="font:600 16px/1.4 var(--font-body);margin:20px 0 0">Bảng mới</h3>
+      <ul class="gap-list"><li><code>auth_schema.password_reset_otps</code> – Mã OTP quên mật khẩu <span class="muted">(FR-04)</span></li><li><code>event_schema.event_plans</code> – Kế hoạch tổ chức <span class="muted">(UC-08, UC-09)</span></li><li><code>event_schema.task_comments</code> – Trao đổi trên công việc <span class="muted">(FR-25)</span></li><li><code>event_schema.cost_estimate_items</code> – Dự toán chi phí <span class="muted">(UC-13)</span></li><li><code>event_schema.payment_installments</code> – Đợt thanh toán <span class="muted">(UC-14)</span></li><li><code>event_schema.event_issues</code> – Vấn đề / rủi ro <span class="muted">(UC-15 · FR-24)</span></li><li><code>event_schema.issue_resolutions</code> – Lần ghi nhận xử lý <span class="muted">(UC-15)</span></li><li><code>event_schema.event_closures</code> – Tổng kết sự kiện <span class="muted">(UC-18 · FR-29)</span></li><li><code>file_schema.files</code> – File <span class="muted">(KT §6 (File Service))</span></li><li><code>file_schema.task_evidences</code> – Minh chứng công việc <span class="muted">(ERD §4.17 · UC-11, UC-12)</span></li><li><code>file_schema.event_documents</code> – Tài liệu sự kiện <span class="muted">(ERD §4.18)</span></li><li><code>notification_schema.notification_templates</code> – Mẫu thông báo <span class="muted">(KT §6)</span></li><li><code>notification_schema.notifications</code> – Thông báo <span class="muted">(ERD §4.20)</span></li><li><code>notification_schema.email_logs</code> – Nhật ký email <span class="muted">(ERD §4.21)</span></li></ul>
+      <h3 style="font:600 16px/1.4 var(--font-body);margin:20px 0 0">Cột mới trên bảng đã có</h3>
+      <ul class="gap-list"><li><code>event_requests.request_code</code> – Mã hiển thị YC-yyyy-nnnn</li><li><code>event_requests.priority</code> – low · medium · high (UC-04 xác định mức ưu tiên)</li><li><code>event_requests.cancel_reason</code> – Lý do từ chối / hủy</li><li><code>consultation_logs.contact_result</code> – reached · unreachable (UC-03 “Không liên hệ được”)</li><li><code>request_evaluations.is_draft</code> – Lưu nháp đánh giá (UC-04)</li><li><code>quotations.subtotal_amount</code> – Tạm tính = Σ thành tiền hạng mục</li><li><code>quotation_items.sort_order</code> – Thứ tự hiển thị</li><li><code>events.created_by</code> – → users.id · Quản lý tạo sự kiện</li><li><code>events.contract_value</code> – Giá trị hợp đồng = quotations.total_amount lúc chốt</li><li><code>events.status_reason</code> – Lý do tạm dừng / hủy (UC-16)</li><li><code>event_tasks.plan_id</code> – Thuộc phiên bản kế hoạch</li><li><code>event_tasks.start_date</code> – Ngày bắt đầu</li><li><code>event_tasks.is_flagged</code> – Gắn cờ rủi ro (FR-24)</li><li><code>event_tasks.reviewed_by</code> – → users.id · QLSK xác nhận hoàn thành</li><li><code>event_tasks.reviewed_at</code> – Thời điểm xác nhận</li><li><code>event_costs.estimate_item_id</code> – Khoản dự toán (NULL = phát sinh ngoài dự toán)</li><li><code>event_costs.task_id</code> – Công việc phát sinh chi phí (FR-28)</li><li><code>event_costs.incurred_at</code> – Ngày phát sinh</li><li><code>event_costs.receipt_document_id</code> – → file_schema.event_documents.id · hóa đơn/chứng từ</li></ul>
+      <h3 style="font:600 16px/1.4 var(--font-body);margin:20px 0 0">Mở rộng CHECK trạng thái</h3>
+      <ul class="gap-list">
+        <li><code>events.status</code>: thêm <code>waiting_plan</code> (thay <code>new</code>), <code>plan_review</code>, <code>plan_approved</code>, <code>paused</code></li>
+        <li><code>event_tasks.status</code>: thêm <code>pending_review</code> (Chờ xác nhận hoàn thành – UC-12)</li>
+        <li><code>event_requests.status</code>: thêm CHECK cho 12 mã hiện có (hiện chưa có ràng buộc)</li>
+      </ul>
+      <p class="note">Bảng của File Service và Notification Service thuộc hai service chưa được xây dựng; trong MVP, giao diện đang ẩn các chức năng phụ thuộc (minh chứng, tài liệu, thông báo, email) ở chế độ kết nối API.</p>
+    </section>
+  </main>
+</div>

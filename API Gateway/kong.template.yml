@@ -1,0 +1,215 @@
+# Cấu hình khai báo cho Kong (chế độ DB-less) – API Gateway của Evora.
+# Đây là file mẫu: scripts/setup-env.mjs điền secret, origin, giới hạn và sinh kong.yml (KHÔNG commit kong.yml).
+#
+# Định tuyến giữ nguyên tiền tố front-end đang dùng: /api/<service> được cắt bỏ trước khi chuyển tiếp.
+# Gateway kiểm tra chữ ký JWT để chặn sớm; các service VẪN tự kiểm tra token, vai trò và quyền sở hữu.
+_format_version: "3.0"
+_transform: true
+
+services:
+  - name: auth-service
+    url: http://host.docker.internal:8081
+    connect_timeout: 3000
+    read_timeout: 15000
+    write_timeout: 15000
+    # Không tự gửi lại khi lỗi: đăng ký, đăng nhập, làm mới token không idempotent
+    retries: 0
+    routes:
+      # Đăng ký, đăng nhập, làm mới token, đăng xuất – chưa có access token nên không kiểm tra JWT
+      - name: auth
+        paths: [/api/auth]
+        strip_path: true
+      # Chỉ dùng giữa các service, không mở ra trình duyệt. Identity phục vụ cả /internal/* nên
+      # phải chặn cả khi đi vòng qua tiền tố /api/auth.
+      - name: auth-introspect-blocked
+        paths: [/api/auth/auth/introspect, /api/auth/internal]
+        plugins:
+          - name: request-termination
+            config:
+              status_code: 404
+              content_type: application/json
+              body: '{"code":"NOT_FOUND","message":"Không tìm thấy dữ liệu"}'
+
+  # Identity Service phục vụ cả /auth/* lẫn API người dùng; giữ tiền tố /api/users cho front-end hiện tại
+  - name: identity-users
+    url: http://host.docker.internal:8081
+    connect_timeout: 3000
+    read_timeout: 15000
+    write_timeout: 15000
+    retries: 0
+    routes:
+      - name: users
+        paths: [/api/users]
+        strip_path: true
+        plugins:
+          - name: jwt
+            config:
+              key_claim_name: iss
+              claims_to_verify: [exp]
+              # Access token sống 15 phút; token có hạn dài bất thường bị từ chối
+              maximum_expiration: 1800
+              header_names: [authorization]
+              uri_param_names: []
+              cookie_names: []
+      # Auth gọi /internal/users bằng khóa nội bộ khi đăng ký – không mở ra ngoài
+      - name: users-internal-blocked
+        paths: [/api/users/internal]
+        plugins:
+          - name: request-termination
+            config:
+              status_code: 404
+              content_type: application/json
+              body: '{"code":"NOT_FOUND","message":"Không tìm thấy dữ liệu"}'
+
+  - name: event-service
+    url: http://host.docker.internal:8083
+    connect_timeout: 3000
+    read_timeout: 15000
+    write_timeout: 15000
+    retries: 0
+    routes:
+      - name: events
+        paths: [/api/events]
+        strip_path: true
+        plugins:
+          - name: jwt
+            config:
+              key_claim_name: iss
+              claims_to_verify: [exp]
+              maximum_expiration: 1800
+              header_names: [authorization]
+              uri_param_names: []
+              cookie_names: []
+      # Khách chưa đăng nhập vẫn gửi được yêu cầu (UC-01); Event Service tự đọc token nếu có
+      - name: events-anonymous-request
+        paths: ["~/api/events/requests$"]
+        methods: [POST]
+        strip_path: false
+        plugins:
+          - name: request-transformer
+            config:
+              replace:
+                uri: /requests
+      # Dành cho lời gọi nội bộ (File Service hỏi quyền) khi được xây dựng
+      - name: events-internal-blocked
+        paths: [/api/events/internal]
+        plugins:
+          - name: request-termination
+            config:
+              status_code: 404
+              content_type: application/json
+              body: '{"code":"NOT_FOUND","message":"Không tìm thấy dữ liệu"}'
+
+  # File Service (T-300). Service có path /files: /api/files/x → /files/x.
+  # Kho S3: trình duyệt PUT/GET thẳng với kho; kho local: nội dung tệp qua route file-content bên dưới.
+  - name: file-service
+    url: http://host.docker.internal:8084/files
+    connect_timeout: 3000
+    read_timeout: 30000
+    write_timeout: 15000
+    retries: 0
+    routes:
+      - name: files
+        paths: [/api/files]
+        strip_path: true
+        plugins:
+          - name: jwt
+            config:
+              key_claim_name: iss
+              claims_to_verify: [exp]
+              maximum_expiration: 1800
+              header_names: [authorization]
+              uri_param_names: []
+              cookie_names: []
+
+  # URL nội dung đã ký (kho local): không JWT – chữ ký HMAC + hạn 5 phút trong URL là giấy phép, File Service tự kiểm.
+  # Regex khớp dài hơn nên được ưu tiên hơn route /api/files; service không có path nên ghi lại URI đầy đủ.
+  - name: file-content
+    url: http://host.docker.internal:8084
+    connect_timeout: 3000
+    read_timeout: 60000
+    write_timeout: 60000
+    retries: 0
+    routes:
+      - name: files-content
+        paths: ["~/api/files/(?<id>[0-9a-fA-F-]{36})/content$"]
+        methods: [GET, PUT]
+        strip_path: false
+        plugins:
+          - name: request-transformer
+            config:
+              replace:
+                uri: /files/$(uri_captures["id"])/content
+          # Tệp tối đa 20 MB (giới hạn 1 MB chung áp cho JSON)
+          - name: request-size-limiting
+            config:
+              allowed_payload_size: 21
+              size_unit: megabytes
+
+  # Notification Service (T-310). Service có path /notifications: /api/notifications/x → /notifications/x.
+  # POST /internal/events chỉ dành cho Event Service gọi thẳng 127.0.0.1:8085 – không nằm dưới tiền tố này.
+  - name: notification-service
+    url: http://host.docker.internal:8085/notifications
+    connect_timeout: 3000
+    read_timeout: 15000
+    write_timeout: 15000
+    retries: 0
+    routes:
+      - name: notifications
+        paths: [/api/notifications]
+        strip_path: true
+        plugins:
+          - name: jwt
+            config:
+              key_claim_name: iss
+              claims_to_verify: [exp]
+              maximum_expiration: 1800
+              header_names: [authorization]
+              uri_param_names: []
+              cookie_names: []
+
+# Identity Service ký access token HS256 với iss = event-management-auth;
+# plugin jwt tìm secret theo claim iss nên mỗi bên phát token là một consumer.
+# Tên consumer "auth-service" giữ nguyên (chỉ là nhãn trong Kong, không ảnh hưởng định tuyến).
+consumers:
+  - username: auth-service
+    jwt_secrets:
+      - key: event-management-auth
+        algorithm: HS256
+        secret: "{{ACCESS_TOKEN_SECRET}}"
+
+plugins:
+  # Gắn X-Request-Id (giữ giá trị front-end gửi lên) và trả lại cho client
+  - name: correlation-id
+    config:
+      header_name: X-Request-Id
+      generator: uuid
+      echo_downstream: true
+  - name: cors
+    config:
+      origins: {{CORS_ORIGINS}}
+      methods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+      headers: [Authorization, Content-Type, Accept, X-Request-Id]
+      exposed_headers: [X-Request-Id, Retry-After]
+      credentials: false
+      max_age: 600
+  # Giới hạn theo IP kết nối thật tới Gateway (client không giả được qua X-Forwarded-For)
+  - name: rate-limiting
+    config:
+      minute: {{RATE_LIMIT_PER_MINUTE}}
+      limit_by: ip
+      policy: local
+      error_code: 429
+      error_message: Bạn thao tác quá nhanh, vui lòng thử lại sau
+  # Service giới hạn body 64 KB; Gateway chặn sớm request quá lớn (tệp của File Service đi thẳng lên kho S3, không qua đây)
+  - name: request-size-limiting
+    config:
+      allowed_payload_size: 1
+      size_unit: megabytes
+  # Metrics cho Prometheus tại cổng status: http://127.0.0.1:8100/metrics
+  - name: prometheus
+    config:
+      status_code_metrics: true
+      latency_metrics: true
+      bandwidth_metrics: true
+      upstream_health_metrics: true

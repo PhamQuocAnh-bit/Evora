@@ -1,0 +1,36 @@
+[package]
+name = "event-service"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1"
+async-trait = "0.1"
+axum = "0.8"
+chrono = { version = "0.4", features = ["serde"] }
+dotenvy = "0.15"
+jsonwebtoken = "9"
+# Giữ xác minh hồ sơ (khóa có hạn) + Pub/Sub cập nhật tức thì – Redis riêng của Evora
+redis = { version = "0.27", default-features = false, features = ["tokio-comp", "script"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# json: cột JSONB (nguồn lực dự kiến của công việc, ảnh chụp kế hoạch – UC-08)
+sqlx = { version = "0.7", features = ["runtime-tokio-rustls", "postgres", "uuid", "chrono", "migrate", "macros", "json"] }
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "net", "sync", "time"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+tower-http = { version = "0.7", features = ["cors", "trace"] }
+tracing = "0.1"
+tracing-subscriber = "0.3"
+uuid = { version = "1", features = ["serde", "v4"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+
+# Máy ít RAM: tối ưu tốc độ chạy nhưng không bật LTO (tốn nhiều bộ nhớ khi build)
+[profile.release]
+incremental = false
+debug = false
+codegen-units = 16
+lto = false

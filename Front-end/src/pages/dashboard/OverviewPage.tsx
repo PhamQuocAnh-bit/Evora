@@ -1,0 +1,42 @@
+import { ArrowRight, ArrowUpRight, CalendarDays, CheckCheck, ClipboardList, FileText, Plus, TrendingUp } from 'lucide-react'
+import { Link } from 'react-router'
+import { useWorkspace } from '../../lib/workspace'
+import { eventLabels, formatDate, formatMoney, formatShortDate, requestLabels, statusTone, taskLabels } from '../../lib/format'
+import { StatusPill } from '../../ui/StatusPill'
+
+export function OverviewPage() {
+  const { requests, events, tasks, quotations, session, mode } = useWorkspace()
+  const visibleRequests = session?.role === 'customer' ? requests.filter((item) => item.requester_email.toLowerCase() === session.email.toLowerCase()) : session?.role === 'event_staff' ? [] : requests
+  const visibleEvents = session?.role === 'customer' ? events.filter((item) => visibleRequests.some((request) => request.id === item.event_request_id)) : session?.role === 'event_staff' && mode === 'demo' ? events.filter((item) => tasks.some((task) => task.event_id === item.id && task.assignee === session.name)) : events
+  const visibleTasks = session?.role === 'customer' || session?.role === 'sales' || session?.role === 'cskh' ? [] : session?.role === 'event_staff' && mode === 'demo' ? tasks.filter((item) => item.assignee === session.name) : tasks
+  const visibleQuotes = session?.role === 'customer' ? quotations.filter((item) => visibleRequests.some((request) => request.id === item.event_request_id)) : session?.role === 'sales' || session?.role === 'cskh' || session?.role === 'event_staff' ? [] : quotations
+  const activeEvents = visibleEvents.filter((item) => item.status !== 'completed' && item.status !== 'cancelled')
+  const activeTasks = visibleTasks.filter((item) => item.status !== 'done')
+  const newRequests = visibleRequests.filter((item) => item.status === 'new').length
+  const sentQuotes = visibleQuotes.filter((item) => item.status === 'sent').length
+  const today = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())
+  const stats = [
+    { label: 'Yêu cầu cần xử lý', value: String(newRequests).padStart(2, '0'), icon: ClipboardList, note: 'Đang chờ tiếp nhận', tone: 'coral' },
+    { label: 'Sự kiện đang chạy', value: String(activeEvents.length).padStart(2, '0'), icon: CalendarDays, note: 'Trong kế hoạch', tone: 'teal' },
+    { label: 'Công việc cần theo dõi', value: String(activeTasks.length).padStart(2, '0'), icon: CheckCheck, note: 'Chưa hoàn thành', tone: 'violet' },
+    { label: 'Báo giá chờ phản hồi', value: String(sentQuotes).padStart(2, '0'), icon: FileText, note: 'Đã gửi khách hàng', tone: 'amber' },
+  ]
+  const pipeline = [
+    { label: 'Mới', count: visibleRequests.filter((item) => item.status === 'new').length, tone: 'coral' },
+    { label: 'Đang tư vấn', count: visibleRequests.filter((item) => ['received', 'consulting', 'qualified'].includes(item.status)).length, tone: 'teal' },
+    { label: 'Chờ báo giá', count: visibleRequests.filter((item) => ['assigned_to_manager', 'quoted'].includes(item.status)).length, tone: 'amber' },
+    { label: 'Chờ khách', count: visibleRequests.filter((item) => item.status === 'awaiting_customer').length, tone: 'violet' },
+    { label: 'Hoàn tất', count: visibleRequests.filter((item) => ['accepted', 'event_created'].includes(item.status)).length, tone: 'green' },
+  ]
+  const pipelineTotal = Math.max(1, pipeline.reduce((total, item) => total + item.count, 0))
+
+  return <div className="overview-page animate-rise">
+    <div className="dashboard-page-header"><div><p className="dashboard-eyebrow">{mode === 'demo' ? 'BẢN XEM TRƯỚC · ' : ''}{today.toUpperCase()}</p><h1>Chào {session?.name.split(' ').slice(-1)[0]}, <span>cùng bắt đầu nhé.</span></h1><p>Đây là nhịp vận hành của các sự kiện hôm nay.</p></div><Link to="/yeu-cau" className="button button-teal dashboard-primary"><Plus size={18} /> Yêu cầu mới</Link></div>
+    <section className="stats-row" aria-label="Chỉ số tổng quan">{stats.map(({ label, value, icon: Icon, note, tone }) => <div className="stat-item" key={label}><div className="stat-top"><span>{label}</span><span className={`stat-icon stat-${tone}`}><Icon size={19} /></span></div><strong>{value}</strong><small>{note}</small></div>)}</section>
+    <div className="overview-columns"><section className="overview-block pipeline-block"><div className="block-heading"><div><span className="block-kicker">TÌNH HÌNH YÊU CẦU</span><h2>Luồng xử lý</h2></div><Link to="/app/requests" className="icon-link" title="Xem tất cả yêu cầu"><ArrowUpRight size={19} /></Link></div><p className="block-subtitle">{visibleRequests.length} yêu cầu trong quy trình</p><div className="pipeline-bar" aria-label="Tỷ lệ yêu cầu theo trạng thái">{pipeline.map((item) => item.count > 0 && <span key={item.label} className={`pipeline-segment segment-${item.tone}`} style={{ width: `${item.count / pipelineTotal * 100}%` }} title={`${item.label}: ${item.count}`} />)}</div><div className="pipeline-legend">{pipeline.map((item) => <div key={item.label}><span className={`legend-dot segment-${item.tone}`} /><span>{item.label}</span><strong>{item.count}</strong></div>)}</div></section>
+      <section className="overview-block next-events-block"><div className="block-heading"><div><span className="block-kicker">LỊCH SẮP TỚI</span><h2>Sự kiện gần nhất</h2></div><Link to="/app/events" className="icon-link" title="Xem tất cả sự kiện"><ArrowUpRight size={19} /></Link></div><div className="upcoming-list">{activeEvents.slice(0, 3).map((item) => <Link to={`/app/events?event=${item.id}`} key={item.id} className="upcoming-item"><span className="date-tile"><strong>{new Date(item.start_time || Date.now()).getDate().toString().padStart(2, '0')}</strong><small>THG {new Date(item.start_time || Date.now()).getMonth() + 1}</small></span><span className="upcoming-info"><strong>{item.name}</strong><small>{item.location || 'Đang cập nhật địa điểm'}</small></span><ArrowRight size={17} /></Link>)}{activeEvents.length === 0 && <p className="quiet-empty">Chưa có sự kiện sắp tới.</p>}</div></section></div>
+    <div className="overview-columns overview-bottom"><section className="overview-block recent-block"><div className="block-heading"><div><span className="block-kicker">CẦN QUAN TÂM</span><h2>Yêu cầu gần đây</h2></div><Link to="/app/requests" className="subtle-link">Xem tất cả <ArrowRight size={16} /></Link></div><div className="recent-list">{visibleRequests.slice(0, 4).map((item) => <Link to={`/app/requests?request=${item.id}`} key={item.id} className="recent-item"><span className="recent-avatar">{item.requester_name.slice(0, 1).toUpperCase()}</span><span className="recent-main"><strong>{item.requester_name}</strong><small>{item.event_type} · {formatShortDate(item.created_at)}</small></span><StatusPill label={requestLabels[item.status]} status={item.status} /><ArrowRight className="recent-arrow" size={16} /></Link>)}{visibleRequests.length === 0 && <p className="quiet-empty">Chưa có yêu cầu nào.</p>}</div></section>
+      <section className="overview-block tasks-block"><div className="block-heading"><div><span className="block-kicker">TIẾN ĐỘ TRIỂN KHAI</span><h2>Công việc ưu tiên</h2></div>{session?.role !== 'customer' && session?.role !== 'sales' && session?.role !== 'cskh' && <Link to="/app/tasks" className="subtle-link">Xem tất cả <ArrowRight size={16} /></Link>}</div><div className="priority-list">{activeTasks.slice(0, 3).map((item) => <Link to="/app/tasks" className="priority-item" key={item.id}><span className={`priority-marker ${item.priority}`} /><span className="priority-copy"><strong>{item.title}</strong><small>{item.assignee} · Hạn {formatDate(item.due_date)}</small></span><span className="priority-percent">{item.progress_percent}%</span></Link>)}{activeTasks.length === 0 && <p className="quiet-empty">Chưa có công việc cần xử lý.</p>}</div><div className="completion-foot"><span><TrendingUp size={16} /> Tỷ lệ hoàn thành</span><strong>{visibleTasks.length ? Math.round(visibleTasks.filter((item) => item.status === 'done').length / visibleTasks.length * 100) : 0}%</strong></div></section></div>
+    <div className="overview-footnote"><span className={`legend-dot tone-${statusTone('in_progress')}`} /> Sự kiện đang triển khai: <strong>{activeEvents[0] ? `${activeEvents[0].name} · ${formatMoney(activeEvents[0].budget)}` : 'Chưa có'}</strong><span>{activeEvents[0] ? eventLabels[activeEvents[0].status] : ''}</span><span className="sr-only">{taskLabels.in_progress}</span></div>
+  </div>
+}
