@@ -1,0 +1,341 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Font tiêu đề sang trọng cho trải nghiệm khách hàng */
+  --font-display: 'Fraunces', ui-serif, Georgia, 'Times New Roman', serif;
+
+  /* Evora Violet – màu thương hiệu chính */
+  --color-brand-50: #f5f3ff;
+  --color-brand-100: #ede9fe;
+  --color-brand-200: #ddd6fe;
+  --color-brand-300: #c4b5fd;
+  --color-brand-400: #a78bfa;
+  --color-brand-500: #8b5cf6;
+  --color-brand-600: #7c3aed;
+  --color-brand-700: #6d28d9;
+  --color-brand-800: #5b21b6;
+  --color-brand-900: #4c1d95;
+
+  /* Evora Ink – nền tối cho thanh điều hướng và khu vực nội bộ */
+  --color-ink-700: #2e2550;
+  --color-ink-800: #1d1734;
+  --color-ink-900: #140f26;
+  --color-ink-950: #0b0817;
+
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.06);
+  --shadow-pop: 0 10px 38px -10px rgb(15 23 42 / 0.25), 0 10px 20px -15px rgb(15 23 42 / 0.2);
+
+  --animate-fade-in: fade-in 0.18s ease-out;
+  --animate-slide-in: slide-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-pop-in: pop-in 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-float-slow: float 8s ease-in-out 1s infinite;
+  --animate-marquee: marquee 32s linear infinite;
+  --animate-rise: rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes slide-in {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(6px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-slate-50 text-slate-900 font-sans text-sm;
+  }
+  ::selection {
+    @apply bg-brand-100 text-brand-900;
+  }
+  /* Nút chọn tệp: ô input ẩn vẫn nhận bàn phím, viền focus hiện trên nhãn */
+  label:has(> input[type='file']) { position: relative; }
+  label:has(> input[type='file']:focus-visible) { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-500;
+  }
+  input[type='number']::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+  }
+  /* Cho phép nội dung dài co lại trong lưới thay vì kéo rộng trang trên mobile */
+  .grid > * {
+    min-width: 0;
+  }
+}
+
+/* Gradient hoàng hôn đặc trưng của Evora */
+@utility bg-brand-gradient {
+  background-image: linear-gradient(135deg, #7c3aed 0%, #c026d3 55%, #fb923c 100%);
+}
+@utility text-brand-gradient {
+  background-image: linear-gradient(100deg, #7c3aed 0%, #c026d3 50%, #fb923c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Lưới thẻ số liệu: điện thoại xếp 2 cột (thẻ lẻ cuối chiếm cả hàng), từ sm trở lên dùng sm:grid-cols-* */
+@utility stat-grid {
+  display: grid;
+  gap: 0.75rem;
+  @media (width < 40rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    & > :last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (width >= 40rem) {
+    gap: 1rem;
+  }
+}
+/* Thanh chọn cuộn ngang: phần bị cắt ở mép đã báo hiệu còn nội dung, không cần thanh cuộn */
+@utility scrollbar-none {
+  scrollbar-width: none;
+}
+
+/* Hiện dần khi cuộn tới (kết hợp hook useReveal) */
+@utility reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  &.is-visible {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@layer components {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(203 213 225) transparent;
+  }
+}
+
+/* Bảng rộng trong khung hẹp: mỗi dòng thành một khối, ô có data-label hiện kèm tên cột (không phải cuộn ngang).
+   Tính theo khung chứa vì máy tính bảng còn thanh bên; bản in giữ nguyên dạng bảng */
+@media screen {
+  *:has(> .stack-table) { container: stack / inline-size; }
+}
+/* Nội dung bổ sung chỉ hiện khi bảng xếp thành khối */
+.stack-only { display: none; }
+@media screen { @container stack (max-width: 759px) {
+  .stack-table .stack-only { display: inline; }
+  .stack-table { min-width: 0 !important; }
+  .stack-table, .stack-table tbody { display: block; }
+  .stack-table thead { display: none; }
+  .stack-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.75rem 1rem; }
+  .stack-table td { display: block; width: auto; padding: 0 !important; }
+  .stack-table td:empty, .stack-table .stack-hide { display: none !important; }
+  .stack-table td[colspan], .stack-table .stack-main { flex: 1 1 50%; min-width: 0; }
+  /* Ô không nhãn (tiêu đề, nút thao tác) đứng trước, ô có nhãn theo sau */
+  .stack-table td[data-label] { order: 1; display: flex; flex: 1 1 100%; align-items: center; justify-content: space-between; gap: 1rem; text-align: right; }
+  .stack-table td[data-label]::before { content: attr(data-label); flex-shrink: 0; font-size: 0.75rem; font-weight: 400; color: var(--color-slate-500); }
+  /* Ô nhập liệu: nhãn nằm trên, hai ô một hàng */
+  .stack-table td.stack-half { display: block; flex: 1 1 40%; min-width: 0; text-align: left; }
+  .stack-table td.stack-half::before { display: block; margin-bottom: 0.25rem; }
+} }
+@media screen { @container stack (min-width: 560px) and (max-width: 759px) {
+  .stack-table td[data-label]:not(.stack-hide) { flex: 0 1 calc(50% - 0.375rem); }
+} }
+
+/* iOS tự phóng to trang khi ô nhập có chữ nhỏ hơn 16px */
+@media (max-width: 639px) {
+  input, select, textarea {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Không ẩn nội dung chờ hiệu ứng cuộn khi người dùng tắt chuyển động */
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---- Hero "sân khấu sống": đèn beam quét, hạt sáng bay lên, sàn LED chạy ---- */
+.stage-beam {
+  position: absolute;
+  top: -12%;
+  width: 26rem;
+  height: 135%;
+  margin-left: -13rem;
+  transform-origin: 50% 0;
+  background: linear-gradient(to bottom, var(--beam), transparent 82%);
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+  filter: blur(14px);
+  mix-blend-mode: screen;
+  opacity: 0.55;
+  animation: beam-sweep var(--dur, 9s) ease-in-out var(--delay, 0s) infinite alternate;
+}
+@keyframes beam-sweep {
+  from { transform: rotate(var(--from, -24deg)); }
+  to { transform: rotate(var(--to, 24deg)); }
+}
+.stage-particle {
+  position: absolute;
+  bottom: -2rem;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0) 70%);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: particle-rise var(--dur, 12s) linear var(--delay, 0s) infinite;
+}
+@keyframes particle-rise {
+  0% { transform: translate3d(0, 0, 0) scale(0.5); opacity: 0; }
+  12% { opacity: var(--o, 0.7); }
+  85% { opacity: var(--o, 0.7); }
+  100% { transform: translate3d(var(--drift, 0px), -105vh, 0) scale(1.1); opacity: 0; }
+}
+.stage-floor {
+  position: absolute;
+  inset: auto -25% -8% -25%;
+  height: 55%;
+  transform: perspective(520px) rotateX(68deg);
+  transform-origin: 50% 100%;
+  background-image:
+    linear-gradient(rgb(196 181 253 / 0.35) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(240 171 252 / 0.28) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: linear-gradient(to top, black 10%, transparent 90%);
+  animation: floor-run 2.4s linear infinite;
+}
+@keyframes floor-run {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 0 64px, 0 0; }
+}
+.stage-glow {
+  position: absolute;
+  left: 50%;
+  bottom: -18rem;
+  width: 70rem;
+  height: 30rem;
+  margin-left: -35rem;
+  border-radius: 9999px;
+  background: radial-gradient(ellipse at center, rgb(168 85 247 / 0.55), rgb(236 72 153 / 0.25) 40%, transparent 70%);
+  filter: blur(30px);
+  animation: glow-pulse 5s ease-in-out infinite;
+}
+@keyframes glow-pulse {
+  0%, 100% { opacity: 0.65; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+.play-ring {
+  animation: play-ring 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+@keyframes play-ring {
+  from { transform: scale(1); opacity: 0.6; }
+  to { transform: scale(1.9); opacity: 0; }
+}
+
+/* ---- Nâng cấp hero: laser, spotlight theo chuột, sao lấp lánh, equalizer, chữ ánh kim ---- */
+.stage-laser {
+  position: absolute;
+  top: -4%;
+  left: 50%;
+  width: 2px;
+  height: 140%;
+  transform-origin: 50% 0;
+  background: linear-gradient(to bottom, var(--laser), transparent 75%);
+  box-shadow: 0 0 12px 1px var(--laser);
+  mix-blend-mode: screen;
+  opacity: 0.7;
+  animation: laser-swing var(--dur, 6s) ease-in-out var(--delay, 0s) infinite alternate;
+}
+@keyframes laser-swing {
+  from { transform: rotate(var(--from, -60deg)); }
+  to { transform: rotate(var(--to, 60deg)); }
+}
+.stage-laser-flare {
+  position: absolute;
+  top: -3rem;
+  left: 50%;
+  width: 14rem;
+  height: 6rem;
+  margin-left: -7rem;
+  border-radius: 9999px;
+  background: radial-gradient(ellipse at center, rgb(255 255 255 / 0.9), rgb(232 121 249 / 0.5) 30%, transparent 70%);
+  filter: blur(8px);
+  animation: flare-flicker 3.2s ease-in-out infinite;
+}
+@keyframes flare-flicker {
+  0%, 100% { opacity: 0.55; }
+  40% { opacity: 1; }
+  45% { opacity: 0.4; }
+  50% { opacity: 0.95; }
+}
+.stage-spotlight {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(520px circle at var(--mx, 70%) var(--my, 35%), rgb(217 70 239 / 0.22), rgb(139 92 246 / 0.12) 35%, transparent 65%);
+  transition: background 0.08s linear;
+}
+.stage-star {
+  position: absolute;
+  border-radius: 9999px;
+  background: white;
+  box-shadow: 0 0 6px 1px rgb(255 255 255 / 0.8);
+  animation: star-twinkle var(--dur, 3s) ease-in-out var(--delay, 0s) infinite;
+}
+@keyframes star-twinkle {
+  0%, 100% { opacity: 0.1; transform: scale(0.6); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+.stage-eq {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 7rem;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 0 2%;
+  opacity: 0.28;
+  mask-image: linear-gradient(90deg, transparent, black 15%, black 85%, transparent);
+}
+.stage-eq > span {
+  flex: 1;
+  height: 100%;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(to top, #8b5cf6, #ec4899 60%, #fdba74);
+  transform-origin: bottom;
+  animation: eq-bounce var(--dur, 1s) ease-in-out var(--delay, 0s) infinite alternate;
+}
+@keyframes eq-bounce {
+  from { transform: scaleY(0.08); }
+  to { transform: scaleY(var(--peak, 0.8)); }
+}
+.text-shimmer {
+  animation: text-shimmer 6s linear infinite;
+}
+@keyframes text-shimmer {
+  from { background-position: 0% 50%; }
+  to { background-position: 250% 50%; }
+}

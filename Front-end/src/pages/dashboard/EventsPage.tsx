@@ -1,0 +1,25 @@
+import { CalendarDays, MapPin, Search, UsersRound, Wallet, X } from 'lucide-react'
+import { useSearchParams } from 'react-router'
+import { eventLabels, formatDate, formatMoney, taskLabels } from '../../lib/format'
+import { useWorkspace } from '../../lib/workspace'
+import { StatusPill } from '../../ui/StatusPill'
+
+export function EventsPage() {
+  const { events, tasks, requests, session, mode } = useWorkspace()
+  const [params, setParams] = useSearchParams()
+  const filter = params.get('filter') || 'all'
+  const query = (params.get('q') || '').toLocaleLowerCase('vi')
+  const selected = events.find((item) => item.id === params.get('event'))
+  const setParam = (key: string, value: string) => { const next = new URLSearchParams(params); if (value) next.set(key, value); else next.delete(key); setParams(next) }
+  const visible = events.filter((item) => session?.role !== 'customer' || requests.some((request) => request.id === item.event_request_id && request.requester_email.toLowerCase() === session.email.toLowerCase()))
+    .filter((item) => mode === 'api' || session?.role !== 'event_staff' || tasks.some((task) => task.event_id === item.id && task.assignee === session.name))
+    .filter((item) => filter === 'all' || item.status === filter)
+    .filter((item) => !query || `${item.name} ${item.event_code} ${item.location}`.toLocaleLowerCase('vi').includes(query))
+  const eventTasks = tasks.filter((item) => item.event_id === selected?.id)
+
+  return <div className="records-page animate-rise"><div className="dashboard-page-header"><div><p className="dashboard-eyebrow">KẾ HOẠCH & TRIỂN KHAI</p><h1>Sự kiện</h1><p>Không gian theo dõi những chương trình đang được chuẩn bị và vận hành.</p></div></div>
+    <div className="records-toolbar"><div className="segmented" role="group" aria-label="Lọc trạng thái sự kiện">{[{ value: 'all', label: 'Tất cả' }, { value: 'planning', label: 'Lập kế hoạch' }, { value: 'in_progress', label: 'Đang chạy' }, { value: 'completed', label: 'Hoàn thành' }].map((item) => <button key={item.value} className={filter === item.value ? 'active' : ''} onClick={() => setParam('filter', item.value === 'all' ? '' : item.value)}>{item.label}</button>)}</div><label className="record-search"><Search size={17} /><input value={params.get('q') || ''} onChange={(event) => setParam('q', event.target.value)} placeholder="Tìm sự kiện..." /></label></div>
+    <div className="event-grid">{visible.map((item) => <button className="event-card" key={item.id} onClick={() => setParam('event', item.id)}><div className="event-card-image"><img src={item.image} alt={item.name} /><span>{item.event_code}</span></div><div className="event-card-body"><div className="event-card-top"><span>{item.event_type}</span><StatusPill label={eventLabels[item.status]} status={item.status} /></div><h2>{item.name}</h2><p><MapPin size={15} />{item.location || 'Địa điểm đang cập nhật'}</p><div className="event-card-meta"><span><CalendarDays size={15} />{formatDate(item.start_time)}</span><span><UsersRound size={15} />{item.guest_count || '–'} khách</span></div><div className="progress-caption"><span>Tiến độ</span><strong>{item.progress}%</strong></div><div className="progress-track"><span style={{ width: `${item.progress}%` }} /></div></div></button>)}</div>{visible.length === 0 && <div className="table-empty">Chưa có sự kiện phù hợp.</div>}
+    {selected && <><button className="drawer-scrim" aria-label="Đóng chi tiết" onClick={() => setParam('event', '')} /><aside className="detail-drawer" aria-label="Chi tiết sự kiện"><div className="drawer-head"><div><span className="record-code">{selected.event_code}</span><h2>{selected.name}</h2></div><button className="icon-button" aria-label="Đóng" onClick={() => setParam('event', '')}><X size={20} /></button></div><img className="drawer-image" src={selected.image} alt={selected.name} /><StatusPill label={eventLabels[selected.status]} status={selected.status} /><div className="drawer-section"><h3>Thông tin sự kiện</h3><div className="detail-row"><CalendarDays size={17} /><span>{formatDate(selected.start_time)}</span></div><div className="detail-row"><MapPin size={17} /><span>{selected.location || 'Đang cập nhật'}</span></div><div className="detail-row"><UsersRound size={17} /><span>{selected.guest_count || 'Chưa rõ'} khách mời</span></div><div className="detail-row"><Wallet size={17} /><span>{formatMoney(selected.budget)}</span></div></div><div className="drawer-section"><h3>Tiến độ tổng quan</h3><div className="progress-caption"><span>Công việc hoàn thành</span><strong>{selected.progress}%</strong></div><div className="progress-track"><span style={{ width: `${selected.progress}%` }} /></div></div><div className="drawer-section"><h3>Công việc ({eventTasks.length})</h3>{eventTasks.map((task) => <div className="drawer-task" key={task.id}><div><strong>{task.title}</strong><small>{task.assignee} · {taskLabels[task.status]}</small></div><span>{task.progress_percent}%</span></div>)}{eventTasks.length === 0 && <p className="detail-note">Chưa có công việc được ghi nhận.</p>}</div></aside></>}
+  </div>
+}

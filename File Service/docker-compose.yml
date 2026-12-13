@@ -1,0 +1,27 @@
+# TÀI LIỆU cho production: kho MinIO tự host (máy dev dùng kho local – chủ đồ án chốt 06/11, KHÔNG chạy file này trên máy dev).
+# Chỉ tạo container / volume tên evora-* (không đụng dự án Docker khác trên máy).
+# Bật:  docker compose -f "File Service/docker-compose.yml" up -d
+# Biến MINIO_* nằm trong File Service/.env.minio (sinh bởi scripts/setup-env.mjs, KHÔNG commit).
+name: evora-file
+services:
+  minio:
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    container_name: evora-minio
+    command: server /data --console-address :9001
+    env_file: .env.minio
+    volumes:
+      - evora-minio-data:/data
+    # Chỉ mở trên 127.0.0.1: trình duyệt cùng máy PUT/GET qua URL ký sẵn; console quản trị ở :9001
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    healthcheck:
+      # Ảnh MinIO không có curl; mc có sẵn trong ảnh
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+volumes:
+  evora-minio-data:
+    name: evora-minio-data

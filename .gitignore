@@ -1,0 +1,20 @@
+# Gốc dự án Evora – bổ sung cho .gitignore riêng của từng service
+# Thư mục build, file tạm, log chạy service, OTP dev (.build/tmp/dev-otp.log), bản sao lưu
+.build/
+# Secret của mọi service / front-end (setup-env.mjs sinh ra) – không bao giờ commit
+**/.env
+**/.env.local
+API Gateway/kong.yml
+# Rust / Node
+**/target/
+**/node_modules/
+**/dist/
+*.log
+
+# Ghi chú làm việc, hồ sơ trình duyệt thử nghiệm (có mật khẩu tài khoản mẫu)
+.task/
+.superpowers/
+# Mã cũ: Auth + User đã gộp vào Identity Service; bản giao diện cũ
+/Auth Service/
+/User Service/
+/Front-end/_backup_v0/
