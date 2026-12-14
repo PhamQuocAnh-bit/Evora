@@ -9,7 +9,6 @@ import { date, dateTime, money, num } from '../../utils/format'
 export function QuotationDocument({ quote, request, customer }: { quote: Quotation; request: EventRequest; customer?: Customer }) {
   const b = quotationBreakdown(quote)
   const groups = quotationGroups(quote.items)
-  const roman = (n: number) => ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'][n] ?? String(n + 1)
   return (
     <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
       <div className="h-1.5 bg-brand-gradient" />
@@ -49,11 +48,11 @@ export function QuotationDocument({ quote, request, customer }: { quote: Quotati
           </thead>
           {groups.map((group, g) => (
             <tbody key={group.name} className="divide-y divide-slate-100">
-              {/* Nhóm hạng mục (I, II, III…) + tổng nhóm; chi tiết setup / nhân sự / vật tư bao gồm trong hạng mục */}
-              <tr className="bg-slate-50"><td className="px-2 py-2 text-xs font-semibold text-slate-600">{roman(g)}</td><td colSpan={5} className="py-2 text-xs font-semibold tracking-wide text-slate-600 uppercase">{group.name}</td><td className="py-2 text-right text-xs font-semibold text-slate-700 tabular-nums">{num(group.total)}</td></tr>
+              {/* Nhóm hạng mục (1, 2, 3…), hạng mục đánh số theo nhóm (1.1, 1.2…) + tổng nhóm; chi tiết setup / nhân sự / vật tư bao gồm trong hạng mục */}
+              <tr className="bg-slate-50"><td className="px-2 py-2 text-xs font-semibold text-slate-600">{g + 1}</td><td colSpan={5} className="py-2 text-xs font-semibold tracking-wide text-slate-600 uppercase">{group.name}</td><td className="py-2 text-right text-xs font-semibold text-slate-700 tabular-nums">{num(group.total)}</td></tr>
               {group.items.map((item, index) => (
                 <tr key={item.id} className="align-top">
-                  <td className="self-start py-3 pl-6 text-slate-500">{index + 1}</td>
+                  <td className="self-start py-3 pr-2 pl-2 text-slate-500 tabular-nums">{g + 1}.{index + 1}</td>
                   <td className="stack-main py-3 pl-4">
                     <p className="font-medium text-slate-900">{item.name}</p>
                     {item.description && <p className="mt-0.5 text-xs text-slate-500">{item.description}</p>}

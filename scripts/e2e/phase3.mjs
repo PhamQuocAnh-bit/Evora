@@ -69,7 +69,7 @@ const phase = { key: 'p1', name: 'Chuẩn bị', planned_start_at: day(30), plan
 // "Làm rõ phân công công việc": Team dự án + người chịu trách nhiệm chính được giao ngay trong kế hoạch
 const staffId = sub(staff)
 const team = [{ user_id: staffId, project_role: 'Kỹ thuật sân khấu' }]
-const task = (title, full = true, extra = {}) => ({ id: null, phase_key: 'p1', title, description: null, planned_start_at: day(31), due_date: day(39), priority: 'high', is_customer_visible: true, planned_resources: full ? resource : [], lead_id: staffId, ...extra })
+const task = (title, full = true, extra = {}) => ({ id: null, phase_key: 'p1', title, description: null, planned_start_at: day(31), due_date: day(39), priority: 'high', is_customer_visible: true, planned_resources: full ? resource : [], quotation_item_id: q.items[0].id, lead_id: staffId, ...extra })
 const planFull = () => ({ summary: 'Kế hoạch tổ chức hội nghị', team, phases: [phase], tasks: [task('Dựng sân khấu', true, { estimated_hours: 16, deliverable: 'Biên bản nghiệm thu sân khấu', note: 'Làm đêm' })] })
 
 // ================= Phân quyền PUT kế hoạch =================
@@ -97,7 +97,7 @@ check('UC-08 Bỏ 1 công việc khỏi payload → bị xóa', (await call(E('/
 // ================= Bước 6: gợi ý từ mẫu kế hoạch + hạng mục báo giá =================
 const suggest = await call(E('/plan/suggestions'), 'GET', null, emA.token)
 check('Gợi ý kế hoạch → 200', suggest.status, 200)
-// 06/12/2026: giai đoạn = mục trong chi tiết báo giá, công việc = từng hạng mục
+// 06/12/2026: giai đoạn = mục trong chi tiết báo giá; mỗi hạng mục chia thành các công việc
 check('Gợi ý theo chi tiết báo giá', suggest.data?.template_name, 'Theo chi tiết báo giá')
 check('Gợi ý: mọi công việc từ hạng mục báo giá', suggest.data?.tasks.length > 0 && suggest.data.tasks.every((t) => t.source === 'quotation'), true)
 check('Gợi ý: QLSK khác không xem → 403', (await call(E('/plan/suggestions'), 'GET', null, emB.token)).status, 403)
@@ -135,6 +135,18 @@ await call(E('/plan'), 'PUT', { summary: 'x', team, phases: [phase], tasks: [tas
 const miss = await call(E('/plan/submit'), 'POST', null, emA.token)
 check('UC-08 11a2 Gửi khi thiếu nguồn lực → 422', miss.status, 422)
 check('UC-08 11a2 422 có danh sách thiếu', (miss.data?.details || miss.data?.message || '').length > 0, true)
+
+// ================= Kế hoạch phải theo đúng báo giá đã chốt =================
+const basis = (await call(E('/plan'), 'GET', null, emA.token)).data.quotation
+check('Kế hoạch kèm báo giá làm căn cứ', `${basis?.id === q.id}|${basis?.items.length}`, `true|${q.items.length}`)
+check('Báo giá trong kế hoạch không lộ giá vốn', basis?.items.some((i) => 'unit_cost' in i), false)
+check('Gợi ý gắn công việc với hạng mục báo giá', suggest.data.tasks.every((t) => q.items.some((i) => i.id === t.quotation_item_id)), true)
+await call(E('/plan'), 'PUT', { ...planFull(), tasks: [task('Việc nội bộ', true, { quotation_item_id: null })] }, emA.token)
+const uncovered = await call(E('/plan/submit'), 'POST', null, emA.token)
+check('Hạng mục báo giá chưa có công việc → gửi 422', uncovered.status, 422)
+check('…nêu tên hạng mục còn thiếu', JSON.stringify(uncovered.data).includes('Hạng mục báo giá') && JSON.stringify(uncovered.data).includes(q.items[0].item_name), true)
+check('Hạng mục không thuộc báo giá này → 422', (await call(E('/plan'), 'PUT', { ...planFull(), tasks: [task('X', true, { quotation_item_id: '00000000-0000-0000-0000-000000000000' })] }, emA.token)).status, 422)
+check('Một hạng mục chia thành nhiều công việc → 200', (await call(E('/plan'), 'PUT', { ...planFull(), tasks: [task('Phần 1'), task('Phần 2')] }, emA.token)).status, 200)
 
 // ================= Phân quyền submit =================
 await call(E('/plan'), 'PUT', planFull(), emA.token) // nháp hợp lệ

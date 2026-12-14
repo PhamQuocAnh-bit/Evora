@@ -385,6 +385,14 @@ async fn only_managers_may_share_files_with_customers() {
 }
 
 #[tokio::test]
+async fn files_in_task_comments_are_always_shared_with_the_customer() {
+    let f = fixture(false);
+    let sample = UploadIntentInput { entity_type: "task_comment".into(), document_type: None, ..input("mau-san-khau.pdf", 10) };
+    let sent = f.cases.create_upload_intent(&f.staff, "member", sample).await.unwrap();
+    assert!(f.repo.rows.lock().unwrap()[&sent.file_id].attachment.is_customer_visible);
+}
+
+#[tokio::test]
 async fn count_active_only_counts_completed_files_of_that_entity() {
     let f = fixture(false);
     let report = Uuid::new_v4();

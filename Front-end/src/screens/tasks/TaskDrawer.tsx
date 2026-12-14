@@ -14,6 +14,7 @@ import { TaskCostPanel, TaskNotesPanel } from './TaskNotes'
 import { can, PERM } from '../../app/permissions'
 import { useCurrentUser, useStore } from '../../data/store'
 import { ApiTaskWork } from './ApiTaskWork'
+import { TaskComments } from './TaskComments'
 import { TaskLayout, TaskProps, type TaskProp } from './TaskLayout'
 import type { EventTask, IssueSeverity, TaskEvidence, TaskStatus } from '../../types/models'
 import { cn, date, money, relative, uid } from '../../utils/format'
@@ -41,6 +42,7 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
   const isAssignee = user.role === 'STAFF' && task.assignee_ids.includes(user.id)
   const isOwner = user.role === 'EVENT_MANAGER' && event.event_manager_id === user.id
   const isCustomer = user.role === 'CUSTOMER'
+  const teammateTask = api.apiMode && !isCustomer && event.event_manager_id !== user.id && !task.assignee_ids.includes(user.id) && !can(user, PERM.EVENT_SUPERVISE)
   const locked = task.status === 'DONE'
   const canWork = isAssignee && !locked && task.status !== 'REVIEW' && ['ASSIGNED', 'IN_PROGRESS'].includes(event.status)
   const value = progress ?? task.progress
@@ -174,12 +176,25 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
       )}
     >
       <div className="space-y-6">
-        {locked && <Alert tone="green" icon={<Lock className="size-4" />}>Công việc đã hoàn thành và được khóa, không thể thay đổi.</Alert>}
+        {locked && !(api.apiMode && isCustomer) && !teammateTask && <Alert tone="green" icon={<Lock className="size-4" />}>Công việc đã hoàn thành và được khóa, không thể thay đổi.</Alert>}
         {task.status === 'REVIEW' && !api.apiMode && <Alert tone="amber">Đang chờ Quản lý sự kiện xác nhận minh chứng hoàn thành.</Alert>}
 
-        {api.apiMode ? (
+        {api.apiMode && isCustomer ? (
+          // Khách hàng: trạng thái, thời gian, tiến độ và góp ý – không có thao tác, lịch sử hay chi phí nội bộ
+          <TaskLayout aside={<TaskProps items={[...baseProps.filter((p) => ['Trạng thái', 'Bắt đầu', 'Hạn hoàn thành'].includes(p.label)), { label: 'Tiến độ', value: `${task.progress}%` }]} />} main={<>
+            {task.description && <p className="whitespace-pre-line rounded-lg bg-slate-50 p-4 text-sm text-slate-700">{task.description}</p>}
+            <TaskComments key={task.id} taskId={task.id} />
+          </>} />
+        ) : teammateTask ? (
+          // Cùng đội dự án nhưng không được giao việc này: máy chủ không trả chi tiết ⇒ chỉ hiện thông tin chung
+          <TaskLayout aside={<TaskProps items={[...baseProps, { label: 'Tiến độ', value: `${task.progress}%` }]} />} main={<>
+            <Alert tone="blue" title="Công việc của đồng đội">Bạn không được giao việc này nên chỉ xem thông tin chung. Việc của bạn nằm ở mục “Công việc của tôi”.</Alert>
+            {task.description && <p className="whitespace-pre-line rounded-lg bg-slate-50 p-4 text-sm text-slate-700">{task.description}</p>}
+          </>} />
+        ) : api.apiMode ? (
           <ApiTaskWork key={task.id} taskId={task.id} baseProps={baseProps} description={task.description}
             extras={<>
+              <TaskComments key={`comments-${task.id}`} taskId={task.id} />
               {!isCustomer && <>
           {/* GĐ6: chi phí thực tế của gói + ghi chú lưu vết (thay đổi, vấn đề, cần xác nhận) – cả đội cùng thấy */}
           <TaskCostPanel key={`cost-${task.id}`} taskId={task.id} canRecord={(task.assignee_ids.includes(user.id) || isOwner || can(user, PERM.EVENT_SUPERVISE)) && event.status !== 'CANCELLED'} canReview={isOwner || can(user, PERM.EVENT_SUPERVISE)} />

@@ -1,15 +1,13 @@
 import { useRef, type PointerEvent } from 'react'
 import {
   ArrowRight, BadgeCheck, Bell, CalendarCheck2, ClipboardCheck, FileText, Gift, Headphones, LineChart, Mic2, PartyPopper,
-  PlayCircle, Presentation, Quote, Rocket, Star, Users,
+  PlayCircle, Presentation, Quote, Rocket, Users,
 } from 'lucide-react'
 import { IntroVideo, type IntroVideoHandle } from '../../components/portal/IntroVideo'
 import { AuroraBackground, Countdown, ProgressRing, StageLights } from '../../components/portal/Visuals'
 import { Button, ButtonLink } from '../../components/ui/Button'
 import { BRAND } from '../../constants/brand'
 import { useReveal } from '../../utils/useReveal'
-
-const CLIENTS = ['TechVina', 'GreenHome', 'VietBank', 'SunPharma', 'AutoPlus', 'HanoiFood']
 
 const SERVICES = [
   { icon: <PartyPopper />, title: 'Year End Party', text: 'Đêm tiệc theo concept riêng, sân khấu LED và chương trình giải trí trọn gói.', image: '/images/gala-dinner.jpg', span: 'lg:col-span-2 lg:row-span-2' },
@@ -29,6 +27,7 @@ const PROCESS = [
   { icon: <LineChart />, title: 'Tổng kết', text: 'Hình ảnh, số liệu và bài học cho sự kiện kế tiếp.' },
 ]
 
+// Dữ liệu minh họa – giao diện ghi rõ không phải đánh giá thật
 const TESTIMONIALS = [
   { name: 'Lý Hải Yến', role: 'Trưởng phòng Hành chính · TechVina', text: 'Chúng tôi chỉ gửi một ý tưởng sơ sài, Evora trả lại một đêm tiệc vượt mong đợi. Cả công ty vẫn còn nhắc đến màn mở màn.' },
   { name: 'Trịnh Công Sơn', role: 'Giám đốc Marketing · GreenHome', text: 'Báo giá rõ ràng, góp ý được tiếp thu ngay. Đội ngũ Evora làm việc như người trong nhà – tận tâm và cực kỳ chuyên nghiệp.' },
@@ -76,15 +75,7 @@ export function HomePage() {
               <ButtonLink to="/gui-yeu-cau" size="lg" className="h-12 rounded-full! bg-brand-gradient! px-7 text-base shadow-xl shadow-fuchsia-600/30" iconRight={<ArrowRight className="size-4" />}>Bắt đầu sự kiện của bạn</ButtonLink>
               <Button size="lg" variant="ghost" onClick={watchIntro} className="h-12 rounded-full! px-7 text-base text-white! ring-1 ring-white/20 hover:bg-white/10!" icon={<PlayCircle className="size-5" />}>Xem phim giới thiệu</Button>
             </div>
-            <div className="mt-12 flex items-center gap-4">
-              <div className="flex -space-x-2.5">
-                {['from-violet-400 to-fuchsia-400', 'from-amber-300 to-orange-400', 'from-sky-300 to-indigo-400', 'from-emerald-300 to-teal-400'].map((g) => <span key={g} className={`size-9 rounded-full bg-gradient-to-br ring-2 ring-ink-950 ${g}`} />)}
-              </div>
-              <div className="text-sm">
-                <div className="flex text-amber-400">{Array.from({ length: 5 }, (_, i) => <Star key={i} className="size-4 fill-current" />)}</div>
-                <p className="mt-0.5 text-white/60"><b className="text-white">4.9/5</b> từ hơn 300 doanh nghiệp</p>
-              </div>
-            </div>
+            <p className="mt-10 text-sm text-white/65">Tư vấn miễn phí · Báo giá chi tiết từng hạng mục trong 48 giờ</p>
           </div>
 
           <div className="relative mx-auto w-full max-w-xl lg:max-w-none">
@@ -108,16 +99,6 @@ export function HomePage() {
           </div>
         </div>
 
-        <div className="relative border-t border-white/10 py-8">
-          <p className="text-center text-[11px] font-medium tracking-[0.3em] text-white/40 uppercase">Được hơn 120 doanh nghiệp tin chọn</p>
-          <div className="mt-5 overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_15%,black_85%,transparent)]">
-            <div className="flex w-max animate-marquee gap-16 pr-16 hover:[animation-play-state:paused]">
-              {[...CLIENTS, ...CLIENTS, ...CLIENTS, ...CLIENTS].map((name, index) => (
-                <span key={index} className="font-display text-2xl font-semibold tracking-tight whitespace-nowrap text-white/35 transition hover:text-white/90">{name}</span>
-              ))}
-            </div>
-          </div>
-        </div>
       </section>
 
       {/* Phim giới thiệu công ty (có tiếng, phát khi người xem bấm) */}
@@ -140,17 +121,6 @@ export function HomePage() {
             <IntroVideo ref={intro} src="/videos/evora-intro.mp4" poster="/videos/evora-intro-poster.jpg" title={`Phim giới thiệu ${BRAND.name}`} className="relative" />
           </div>
         </div>
-      </section>
-
-      <section className="mx-auto -mt-px max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-        <dl className="grid grid-cols-2 gap-6 lg:grid-cols-4">
-          {[['500+', 'Sự kiện đã tổ chức'], ['98%', 'Khách hàng hài lòng'], ['120+', 'Doanh nghiệp đồng hành'], ['24h', 'Phản hồi yêu cầu']].map(([value, label]) => (
-            <div key={label} className="reveal text-center">
-              <dd className="text-brand-gradient font-display text-5xl font-semibold tracking-tight sm:text-6xl">{value}</dd>
-              <dt className="mt-2 text-sm text-white/50">{label}</dt>
-            </div>
-          ))}
-        </dl>
       </section>
 
       <section id="dich-vu" className="scroll-mt-20 bg-[#0f0b1f] py-20">
@@ -238,6 +208,7 @@ export function HomePage() {
           <div className="mx-auto max-w-2xl text-center">
             <p className="text-brand-gradient text-sm font-semibold">Khách hàng nói gì</p>
             <h2 className="mt-2 font-display text-3xl font-semibold tracking-[-0.01em] text-white sm:text-[44px] sm:leading-tight">Niềm tin được xây dựng từ từng sự kiện</h2>
+            <p className="mt-3 text-sm text-white/65">Nội dung minh họa cho đồ án – không phải đánh giá của khách hàng thật.</p>
           </div>
           <div className="mt-12 grid gap-5 md:grid-cols-3">
             {TESTIMONIALS.map((item) => (

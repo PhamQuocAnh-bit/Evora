@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { AlertTriangle, Save, Send } from 'lucide-react'
 import { NotFound } from '../../app/guards'
+import { stageLink } from '../../app/lifecycle'
 import { can, PERM } from '../../app/permissions'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Button } from '../../components/ui/Button'
@@ -228,7 +229,7 @@ function QuotationEditor() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: 'Báo giá', to: '/app/quotations' }, { label: source ? `${code} · v${version}` : 'Lập báo giá' }]}
+        breadcrumbs={[{ label: 'Sự kiện', to: stageLink('all') }, ...(request ? [{ label: request.code, to: `/app/requests/${request.id}` }] : []), { label: source ? `${code} · v${version}` : 'Lập báo giá' }]}
         title={isNewVersion ? `Điều chỉnh báo giá ${code}` : source ? `Chỉnh sửa ${code}` : 'Lập báo giá mới'}
         description={isNewVersion ? `Hệ thống sẽ tạo phiên bản ${version} và lưu lại phiên bản cũ.` : 'Xác định hạng mục dịch vụ, đơn giá và điều kiện áp dụng.'}
         actions={<>

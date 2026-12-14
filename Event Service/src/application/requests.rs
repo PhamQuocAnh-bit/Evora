@@ -9,6 +9,9 @@ impl EventUseCases {
         {
             return Err(EventError::Validation("Khoảng số tiền hoặc khoảng ngày không hợp lệ".into()));
         }
+        if search.stage.as_deref().is_some_and(|stage| stage != "all" && !LIFECYCLE_STAGES.contains(&stage)) {
+            return Err(EventError::Validation("Giai đoạn không hợp lệ".into()));
+        }
         let limit = search.limit.unwrap_or(20).clamp(1, 100);
         let offset = search.offset.unwrap_or(0).max(0);
         self.repository.search_requests(scope, &search, limit, offset).await

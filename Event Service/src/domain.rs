@@ -213,6 +213,7 @@ pub use quotation_expiry::*;
 mod plans;
 pub use plans::*;
 mod plan_suggestions;
+mod work_breakdown;
 pub use plan_suggestions::*;
 mod packages;
 pub use packages::*;
@@ -238,6 +239,8 @@ mod payments;
 pub use payments::*;
 mod closure;
 pub use closure::*;
+mod task_comments;
+pub use task_comments::*;
 
 /// Tên trường hiển thị trong thông báo lỗi (tiếng Việt); trường chưa có nhãn giữ nguyên tên kỹ thuật
 pub fn field_label(field: &str) -> &str {
@@ -451,11 +454,11 @@ pub fn validate_customer_profile(u: &mut DossierUpdate, today: chrono::NaiveDate
     Ok(())
 }
 
-/// Loại hình yêu cầu (Hồ sơ mục 2): "full" = Hỗ trợ trọn gói, "partial" = Hỗ trợ từng mảng – kèm các phần được phép chọn
-pub const FULL_SUPPORT_PARTS: [&str; 5] = ["concept_plan", "sourcing_booking", "production", "staffing", "onsite_ops"];
-pub const PARTIAL_SUPPORT_AREAS: [&str; 5] = ["design_build", "equipment", "personnel", "concept_script", "media"];
+/// Loại hình yêu cầu (Hồ sơ mục 3): "full" = Hỗ trợ trọn gói, "partial" = Hỗ trợ từng mảng – kèm các phần được phép chọn
+pub const FULL_SUPPORT_PARTS: [&str; 6] = ["concept_plan", "sourcing_booking", "production", "staffing", "media_coverage", "onsite_ops"];
+pub const PARTIAL_SUPPORT_AREAS: [&str; 6] = ["design_build", "equipment", "personnel", "concept_script", "venue_catering", "media"];
 
-/// Kiểm tra / chuẩn hóa loại hình yêu cầu, các phần hỗ trợ và chi tiết từng phần (Hồ sơ mục 2 + 4).
+/// Kiểm tra / chuẩn hóa loại hình yêu cầu, các phần hỗ trợ và chi tiết từng phần (Hồ sơ mục 3 + 4).
 /// `current_scope` = loại hình đang lưu (dùng khi lần lưu này không gửi loại hình).
 /// Dịch vụ khách cần (service_groups) – lấy từ các hạng mục đã tích ở mục "Chi tiết sự kiện":
 /// cắt khoảng trắng, bỏ rỗng, khử trùng lặp (giữ thứ tự); tối đa 200 mục (5 phần × 40), mỗi mục ≤ 150 ký tự.

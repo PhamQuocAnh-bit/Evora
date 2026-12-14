@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router'
 import { ArrowRight, BadgeCheck, CalendarPlus, CalendarRange, FileText, Inbox, Send, ShieldCheck, Undo2, UserCheck, XCircle } from 'lucide-react'
 import { NotFound } from '../../app/guards'
 import { can, PERM } from '../../app/permissions'
+import { StatusTimeline } from '../../components/portal/StatusTimeline'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { StatusBadge } from '../../components/ui/Badge'
 import { Button, ButtonLink } from '../../components/ui/Button'
@@ -23,11 +24,12 @@ import { useCurrentUser, useStore } from '../../data/store'
 import type { EventRequest, RequestStatus } from '../../types/models'
 import type { ApiRequest } from '../../data/api/contracts'
 import { dateTime, money, relative, uid } from '../../utils/format'
+import { LiveActivityFeed } from '../dashboard/LiveActivityFeed'
 import { HeldByOtherScreen, HoldBanner, useAutoHold } from './HoldBar'
 import { ContactPanel, DossierPanel, EvaluationFormPanel, useDossier, type DossierDraft } from './DossierPanels'
 import { ConsultationPanel, EvaluationPanel, RequestInfo, RequestStepper } from './RequestPanels'
 
-type Tab = 'info' | 'consult' | 'evaluate' | 'quotes'
+type Tab = 'info' | 'consult' | 'evaluate' | 'quotes' | 'history'
 type Pending = null | 'receive' | 'forward' | 'reject' | 'approve' | 'return' | 'decline'
 
 export function RequestDetailPage() {
@@ -89,7 +91,7 @@ export function RequestDetailPage() {
   if (!request) {
     if (apiMode && byId.state === 'loading') return <Card><EmptyState icon={<Inbox className="size-6" />} title="Đang tải hồ sơ…" /></Card>
     // T-709 REWORK: hồ sơ đang xem không còn trong phạm vi (thường do đồng nghiệp vừa tiếp nhận) – nói rõ, không 404 trống
-    if (apiMode && byId.gone) return <Card><EmptyState icon={<Inbox className="size-6" />} title="Hồ sơ không còn trong phạm vi của bạn" description="Hồ sơ có thể đã được nhân viên khác tiếp nhận hoặc chuyển người phụ trách. Bạn không xem / thao tác được hồ sơ này nữa." action={<ButtonLink to="/app/requests" variant="secondary">Về danh sách yêu cầu</ButtonLink>} /></Card>
+    if (apiMode && byId.gone) return <Card><EmptyState icon={<Inbox className="size-6" />} title="Hồ sơ không còn trong phạm vi của bạn" description="Hồ sơ có thể đã được nhân viên khác tiếp nhận hoặc chuyển người phụ trách. Bạn không xem / thao tác được hồ sơ này nữa." action={<ButtonLink to="/app/events" variant="secondary">Về danh sách sự kiện</ButtonLink>} /></Card>
     if (apiMode && byId.state === 'error') return <Card><EmptyState title="Không tải được hồ sơ" description={byId.error ?? undefined} action={<Button variant="secondary" onClick={() => void byId.refresh()}>Thử lại</Button>} /></Card>
     return <NotFound />
   }
@@ -213,7 +215,7 @@ export function RequestDetailPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: isCustomer ? 'Yêu cầu của tôi' : 'Yêu cầu sự kiện', to: '/app/requests' }, { label: request.code }]}
+        breadcrumbs={[{ label: 'Sự kiện', to: '/app/events' }, { label: request.code }]}
         title={<span className="flex flex-wrap items-center gap-3">{request.event_type}<StatusBadge map={REQUEST_STATUS} value={request.status} /></span>}
         meta={<>
           <span className="inline-flex items-center gap-1.5"><Inbox className="size-4" />{request.code}</span>
@@ -236,7 +238,7 @@ export function RequestDetailPage() {
       {api.apiMode && !isCustomer && request.status === 'NEW' ? <SubmittedRequest request={request} /> : (
       <div className="grid gap-6">
         <div className="min-w-0 space-y-6">
-          <Tabs value={tab} onChange={changeTab} items={api.apiMode && !isCustomer ? [
+          <Tabs value={tab} onChange={changeTab} items={[...(api.apiMode && !isCustomer ? [
             // Đúng thứ tự nghiệp vụ: Liên hệ → Hồ sơ → Báo giá & duyệt; tab chỉ hiện khi đã tới bước đó
             // (tab Đánh giá chỉ còn cho hồ sơ cũ đang "Chờ / đang đánh giá")
             { value: 'consult' as Tab, label: '1. Liên hệ' },
@@ -244,10 +246,10 @@ export function RequestDetailPage() {
             { value: 'evaluate' as Tab, label: 'Đánh giá (hồ sơ cũ)' },
             { value: 'quotes' as Tab, label: '3. Báo giá & duyệt', count: quotes.length },
           ].slice(0, stageOf(request.status)).filter((t) => t.value !== 'evaluate' || ['QUALIFIED', 'EVALUATING'].includes(request.status)) : [
-            { value: 'info', label: 'Thông tin' },
+            { value: 'info' as Tab, label: 'Thông tin' },
             ...(!isCustomer ? [{ value: 'consult' as Tab, label: 'Nhật ký tư vấn', count: consultCount }, { value: 'evaluate' as Tab, label: 'Đánh giá' }] : []),
-            { value: 'quotes', label: 'Báo giá', count: quotes.length },
-          ]} />
+            { value: 'quotes' as Tab, label: 'Báo giá', count: quotes.length },
+          ]), { value: 'history' as Tab, label: 'Lịch sử' }]} className="mb-6" />
           {api.apiMode && tab === 'info' && salesEditable && request.status === 'RECEIVED' && <Alert tone="amber">Cần ghi nhận <b>liên hệ được</b> với khách hàng (tab 1. Liên hệ) trước khi lập hồ sơ sự kiện.</Alert>}
           {tab === 'info' && (api.apiMode && dossier && !isCustomer ? <DossierPanel dossier={dossier} onDraft={onDraft} editable={salesEditable && request.status !== 'RECEIVED'} onSaved={() => void reloadDossier()} /> : <RequestInfo request={request} />)}
           {/* Tab Liên hệ: trái = thông tin khách gửi, phải = lịch sử liên hệ + ghi nhận liên hệ mới */}
@@ -260,6 +262,10 @@ export function RequestDetailPage() {
             </div>
           ) : <ConsultationPanel request={request} editable={isCskh && ['RECEIVED', 'CONSULTING'].includes(request.status)} />)}
           {tab === 'evaluate' && (api.apiMode ? (dossier && <EvaluationFormPanel dossier={dossier} editable={evaluationEditable} onSaved={() => void reloadDossier()} />) : <EvaluationPanel request={request} editable={isManager} />)}
+          {/* Quản lý xem toàn bộ hoạt động; người khác xem các lần đổi trạng thái của hồ sơ */}
+          {tab === 'history' && (api.apiMode && can(user, PERM.EVENT_SUPERVISE)
+            ? <LiveActivityFeed title="Lịch sử sự kiện" requestId={request.id} version={request.updated_at} />
+            : <Card><CardHeader title="Lịch sử trạng thái" description="Ai đổi trạng thái, khi nào, lý do" /><StatusTimeline kind="request" id={request.id} version={request.updated_at} /></Card>)}
           {tab === 'quotes' && (
             <Card>
               <CardHeader title="Báo giá liên quan" />
@@ -301,13 +307,13 @@ export function RequestDetailPage() {
       </ConfirmDialog>
       <ConfirmDialog open={pending === 'approve'} onClose={() => setPending(null)} onConfirm={() => decide('approve')} title="Duyệt hồ sơ này?"
         message={acceptedQuote ? <>Khách đã chấp nhận báo giá <b>{acceptedQuote.quotation_code}</b>. Sau khi duyệt, hồ sơ chuyển "Đã duyệt" và tạo được sự kiện.</> : 'Khách đã đồng ý gói lúc tư vấn: hệ thống ghi báo giá theo gói là "khách đã chấp nhận", hồ sơ chuyển "Đã duyệt" và tạo được sự kiện.'} confirmLabel="Duyệt hồ sơ" />
-      <ConfirmDialog open={pending === 'return'} onClose={() => setPending(null)} onConfirm={() => decide('return')} title="Trả hồ sơ về CSKH?" message="Hồ sơ chuyển về CSKH phụ trách để bổ sung / xác nhận lại với khách, sau đó CSKH chuyển lại cho Quản lý." confirmLabel="Trả về CSKH">
-        <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Nội dung CSKH cần bổ sung *" />
+      <ConfirmDialog open={pending === 'return'} onClose={() => setPending(null)} onConfirm={() => decide('return')} blocked={!reason.trim() && 'Vui lòng nhập nội dung CSKH cần bổ sung.'} title="Trả hồ sơ về CSKH?" message="Hồ sơ chuyển về CSKH phụ trách để bổ sung / xác nhận lại với khách, sau đó CSKH chuyển lại cho Quản lý." confirmLabel="Trả về CSKH">
+        <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Nội dung CSKH cần bổ sung *" aria-label="Nội dung CSKH cần bổ sung" />
       </ConfirmDialog>
-      <ConfirmDialog open={pending === 'decline'} onClose={() => setPending(null)} onConfirm={() => decide('decline')} tone="danger" title="Từ chối hồ sơ?" message='Hồ sơ chuyển "Từ chối". Lý do được gửi thông báo và hiển thị cho khách hàng.' confirmLabel="Từ chối">
-        <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do từ chối * (khách hàng sẽ xem được)" />
+      <ConfirmDialog open={pending === 'decline'} onClose={() => setPending(null)} onConfirm={() => decide('decline')} blocked={!reason.trim() && 'Vui lòng nhập lý do từ chối.'} tone="danger" title="Từ chối hồ sơ?" message='Hồ sơ chuyển "Từ chối". Lý do được gửi thông báo và hiển thị cho khách hàng.' confirmLabel="Từ chối">
+        <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do từ chối * (khách hàng sẽ xem được)" aria-label="Lý do từ chối" />
       </ConfirmDialog>
-      <ConfirmDialog open={pending === 'reject'} onClose={() => setPending(null)} onConfirm={reject} tone="danger" title={isCustomer || api.apiMode ? 'Hủy yêu cầu này?' : 'Từ chối yêu cầu?'} message={isCustomer ? 'Hồ sơ sẽ chuyển trạng thái "Đã hủy". Vui lòng ghi rõ lý do.' : 'Hồ sơ sẽ chuyển trạng thái "Đã hủy". Lý do hủy được gửi thông báo và hiển thị cho khách hàng.'} confirmLabel={isCustomer || api.apiMode ? 'Hủy yêu cầu' : 'Từ chối'}>
+      <ConfirmDialog open={pending === 'reject'} onClose={() => setPending(null)} onConfirm={reject} blocked={!reason.trim() && 'Vui lòng nhập lý do hủy.'} tone="danger" title={isCustomer || api.apiMode ? 'Hủy yêu cầu này?' : 'Từ chối yêu cầu?'} message={isCustomer ? 'Hồ sơ sẽ chuyển trạng thái "Đã hủy". Vui lòng ghi rõ lý do.' : 'Hồ sơ sẽ chuyển trạng thái "Đã hủy". Lý do hủy được gửi thông báo và hiển thị cho khách hàng.'} confirmLabel={isCustomer || api.apiMode ? 'Hủy yêu cầu' : 'Từ chối'}>
         {!isCustomer && (
           <div className="mb-2 flex flex-wrap gap-1.5">
             {[

@@ -70,7 +70,7 @@ const event = (await call(R('/events'), 'POST', { quotation_id: q.data.id, name:
 const E = (p = '') => `${EV}/events/${event.id}${p}`
 const phase = { key: 'p1', name: 'Chuẩn bị', planned_start_at: day(1), planned_end_at: day(38), objective: 'Chuẩn bị', note: null }
 const task = (title) => ({ id: null, phase_key: 'p1', title, description: null, planned_start_at: day(1), due_date: day(35), priority: 'high', is_customer_visible: false, planned_resources: [{ type: 'personnel', name: 'Kỹ thuật', quantity: 1, unit: 'người' }] })
-const plan = await call(E('/plan'), 'PUT', { summary: 'KH', team: [{ user_id: sub(staff) }, { user_id: sub(outsider) }], phases: [phase], tasks: [{ ...task('Âm thanh'), lead_id: sub(staff) }, { ...task('MC'), lead_id: sub(outsider) }] }, em.token)
+const plan = await call(E('/plan'), 'PUT', { summary: 'KH', team: [{ user_id: sub(staff) }, { user_id: sub(outsider) }], phases: [phase], tasks: [{ ...task('Âm thanh'), quotation_item_id: q.data.items[0].id, lead_id: sub(staff) }, { ...task('MC'), quotation_item_id: q.data.items[1].id, lead_id: sub(outsider) }] }, em.token)
 // Lấy theo tên: thứ tự trả về không cố định khi hai việc cùng thời hạn
 const [t1, t2] = ['Âm thanh', 'MC'].map((title) => plan.data.tasks.find((t) => t.title === title).id)
 await call(E('/plan/submit'), 'POST', null, em.token)

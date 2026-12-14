@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::{CreateQuotation, CreateQuotationItem, EventError, EventPlanSuggestion, ItemDetail, PlannedResource, SuggestedPhase, SuggestedTask};
+use super::plan_suggestions::staff_resource;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PackageItem {
@@ -33,6 +34,11 @@ pub struct PackageTask {
     pub id: Option<Uuid>,
     #[serde(default)]
     pub line_no: i32,
+    /// Hạng mục báo giá của gói (`PackageItem.line_no`, đếm từ 1) mà công việc thực hiện; None = việc chung, ngoài báo giá
+    #[serde(default)]
+    pub item_line_no: Option<i32>,
+    /// Công việc gắn hạng mục: máy chủ lấy theo mục (category) của hạng mục đó
+    #[serde(default)]
     pub phase_name: String,
     pub title: String,
     #[serde(default)]
@@ -71,6 +77,11 @@ pub struct EventPackage {
 
 impl EventPackage {
     /// Người không có quyền báo giá không thấy giá vốn
+    /// Gói đã soạn công việc theo từng hạng mục báo giá (gói cũ chỉ có việc ghi gộp thì không)
+    pub fn has_item_tasks(&self) -> bool {
+        self.tasks.iter().any(|t| t.item_line_no.is_some())
+    }
+
     pub fn hide_costs(mut self) -> Self {
         for item in &mut self.items {
             item.unit_cost = None;
@@ -214,6 +225,12 @@ pub fn validate_package(input: &mut PackageInput) -> Result<(), EventError> {
     package_price(&input.items, input.vat_rate)?;
     for task in &mut input.tasks {
         task.title = super::clean_required(&task.title, "Tên công việc", 200)?;
+        if let Some(line) = task.item_line_no {
+            let Some(item) = usize::try_from(line - 1).ok().and_then(|index| input.items.get(index)) else {
+                return Err(EventError::Validation(format!("Công việc \"{}\": hạng mục báo giá không có trong gói", task.title)));
+            };
+            task.phase_name = super::quotation_section(item.category.as_deref()).to_owned();
+        }
         task.phase_name = super::clean_required(&task.phase_name, "Giai đoạn của công việc", 150)?;
         if task.due_offset_days < task.start_offset_days {
             return Err(EventError::Validation(format!("Công việc \"{}\": hạn phải sau ngày bắt đầu", task.title)));
@@ -269,6 +286,8 @@ pub fn package_plan(package: &EventPackage, start: Option<DateTime<Utc>>, end: O
                 planned_resources: t.planned_resources.clone(),
                 deliverable: t.deliverable.clone(),
                 source: "package".into(),
+                quotation_item_id: None,
+                estimated_hours: t.estimated_hours,
             }
         })
         .collect();
@@ -288,6 +307,88 @@ pub fn package_plan(package: &EventPackage, start: Option<DateTime<Utc>>, end: O
     EventPlanSuggestion { template_code: Some(package.code.clone()), template_name: Some(package.name.clone()), phases, tasks, milestones: vec![] }
 }
 
+/// Kế hoạch của sự kiện theo gói: khung là chi tiết báo giá (mục = giai đoạn), hạng mục nào có trong gói (trùng tên) thì các việc
+/// gợi ý của nó được thay bằng việc chi tiết của gói; việc chung của gói thành giai đoạn riêng ở cuối.
+pub fn detail_plan_by_package(mut plan: EventPlanSuggestion, quoted: &[(Uuid, String)], package: &EventPackage, start: Option<DateTime<Utc>>, end: Option<DateTime<Utc>>, now: DateTime<Utc>) -> EventPlanSuggestion {
+    if !package.has_item_tasks() {
+        return plan;
+    }
+    let anchor = start.unwrap_or(now + Duration::days(30));
+    let event_end = end.filter(|e| *e >= anchor).unwrap_or(anchor + Duration::hours(package.duration_hours.max(1) as i64));
+    // Âm = trước ngày tổ chức (hạn tính hết giờ làm của ngày đó), 0 = trong giờ tổ chức, dương = sau khi kết thúc
+    let window = |from: i32, to: i32| {
+        let start_at = match from {
+            0 => anchor,
+            o if o < 0 => (anchor + Duration::days(o as i64)).max(now).min(anchor),
+            o => event_end + Duration::days(o as i64 - 1),
+        };
+        let due = match to {
+            0 => event_end,
+            o if o < 0 => {
+                let due = (anchor + Duration::days(o as i64) + Duration::hours(8)).min(anchor);
+                // Sự kiện gấp, hạn theo gói đã qua: dồn vào một ngày tới
+                if due > start_at { due } else { (start_at + Duration::days(1)).min(anchor) }
+            }
+            o => event_end + Duration::days(o as i64),
+        };
+        (start_at, due.max(start_at))
+    };
+    let dated = |t: &PackageTask, phase_index: usize, item: Option<Uuid>| {
+        let (planned_start_at, due_date) = window(t.start_offset_days, t.due_offset_days);
+        SuggestedTask {
+            title: t.title.clone(),
+            description: t.description.clone(),
+            phase_index,
+            planned_start_at,
+            due_date,
+            priority: t.priority.clone(),
+            planned_resources: t.planned_resources.clone(),
+            deliverable: t.deliverable.clone(),
+            source: "package".into(),
+            quotation_item_id: item,
+            estimated_hours: t.estimated_hours,
+        }
+    };
+    let same = |a: &str, b: &str| a.trim().to_lowercase() == b.trim().to_lowercase();
+    let suggested = std::mem::take(&mut plan.tasks);
+    // Nguồn lực đã báo giá của hạng mục (bước do nhân sự công ty làm không mang nguồn lực này)
+    let supplied = |item: Option<Uuid>| suggested.iter().filter(|t| t.quotation_item_id == item).map(|t| &t.planned_resources).find(|r| **r != [staff_resource()]).cloned().unwrap_or_else(|| vec![staff_resource()]);
+    let mut replaced: Vec<Option<Uuid>> = Vec::new();
+    let mut tasks = Vec::new();
+    for task in &suggested {
+        if replaced.contains(&task.quotation_item_id) {
+            continue;
+        }
+        let name = quoted.iter().find(|(id, _)| Some(*id) == task.quotation_item_id).map(|(_, name)| name.as_str()).unwrap_or_default();
+        let line = package.items.iter().find(|i| same(&i.item_name, name)).map(|i| i.line_no);
+        let own: Vec<&PackageTask> = package.tasks.iter().filter(|t| t.item_line_no.is_some() && t.item_line_no == line).collect();
+        if own.is_empty() {
+            tasks.push(task.clone());
+        } else {
+            replaced.push(task.quotation_item_id);
+            tasks.extend(own.into_iter().map(|t| SuggestedTask { planned_resources: if t.planned_resources.is_empty() { supplied(task.quotation_item_id) } else { t.planned_resources.clone() }, ..dated(t, task.phase_index, task.quotation_item_id) }));
+        }
+    }
+    for t in package.tasks.iter().filter(|t| t.item_line_no.is_none()) {
+        let index = plan.phases.iter().position(|p| same(&p.name, &t.phase_name)).unwrap_or_else(|| {
+            plan.phases.push(SuggestedPhase { name: t.phase_name.clone(), planned_start_at: anchor, planned_end_at: event_end, objective: Some("Việc chung của sự kiện, ngoài báo giá".into()) });
+            plan.phases.len() - 1
+        });
+        tasks.push(dated(t, index, None));
+    }
+    // Giai đoạn bao trọn các việc của nó
+    for (index, phase) in plan.phases.iter_mut().enumerate() {
+        let own = || tasks.iter().filter(move |t| t.phase_index == index);
+        if let (Some(from), Some(to)) = (own().map(|t| t.planned_start_at).min(), own().map(|t| t.due_date).max()) {
+            (phase.planned_start_at, phase.planned_end_at) = (from, to);
+        }
+    }
+    plan.tasks = tasks;
+    plan.template_code = Some(package.code.clone());
+    plan.template_name = Some(format!("Theo chi tiết báo giá, việc chi tiết theo gói {}", package.name));
+    plan
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -299,7 +400,7 @@ mod tests {
 
     fn task(phase: &str, title: &str, start: i32, due: i32) -> PackageTask {
         PackageTask {
-            id: None, line_no: 0, phase_name: phase.into(), title: title.into(), description: None, start_offset_days: start, due_offset_days: due,
+            id: None, line_no: 0, item_line_no: None, phase_name: phase.into(), title: title.into(), description: None, start_offset_days: start, due_offset_days: due,
             priority: "medium".into(), estimated_hours: Some(4), deliverable: None,
             planned_resources: vec![PlannedResource { kind: ResourceType::Personnel, name: "Điều phối".into(), quantity: 1, unit: "người".into(), note: None }],
         }
@@ -381,6 +482,49 @@ mod tests {
             mutate(&mut bad);
             assert!(validate_package(&mut bad).is_err(), "{name}");
         }
+    }
+
+    #[test]
+    fn package_tasks_follow_quotation_items() {
+        let mut input = PackageInput {
+            code: "HN-50".into(), name: "Hội nghị".into(), event_type: "Hội nghị".into(), description: None, guest_count: 50, duration_hours: 2, vat_rate: 8,
+            service_groups: vec![], is_active: true, sort_order: 0, items: vec![item(1, 1, 1_000)], tasks: vec![PackageTask { item_line_no: Some(1), ..task("", "Thử loa", -1, -1) }],
+        };
+        assert!(validate_package(&mut input).is_ok());
+        assert_eq!(input.tasks[0].phase_name, "Kỹ thuật", "giai đoạn lấy theo mục của hạng mục");
+        input.tasks[0].item_line_no = Some(2);
+        assert!(validate_package(&mut input).is_err(), "hạng mục không có trong gói");
+
+        let now = Utc::now();
+        let start = now + Duration::days(30);
+        let end = start + Duration::hours(2);
+        let quoted = vec![(Uuid::new_v4(), "Âm thanh".to_owned()), (Uuid::new_v4(), "Hoa tươi".to_owned())];
+        let base = |now: DateTime<Utc>, start: DateTime<Utc>, end: DateTime<Utc>| {
+            let single = |index: usize| SuggestedTask {
+                title: quoted[index].1.clone(), description: None, phase_index: index, planned_start_at: now, due_date: start, priority: "medium".into(), planned_resources: vec![],
+                deliverable: None, source: "quotation".into(), quotation_item_id: Some(quoted[index].0), estimated_hours: None,
+            };
+            let phase = |name: &str| SuggestedPhase { name: name.into(), planned_start_at: now, planned_end_at: end, objective: None };
+            EventPlanSuggestion { template_code: None, template_name: None, phases: vec![phase("Kỹ thuật"), phase("Trang trí")], tasks: vec![single(0), single(0), single(1)], milestones: vec![] }
+        };
+        let mut pkg = package(50, 1);
+        // Gói cũ chưa gắn hạng mục: giữ nguyên kế hoạch theo báo giá
+        assert_eq!(detail_plan_by_package(base(now, start, end), &quoted, &pkg, Some(start), Some(end), now).tasks.len(), 3);
+        pkg.items = vec![PackageItem { id: Uuid::new_v4(), line_no: 1, category: Some("Kỹ thuật".into()), item_name: " âm thanh ".into(), description: None, unit: None, quantity: 1, days: 1, unit_price: 1, unit_cost: None, details: vec![], note: None }];
+        let of_item = |title: &str, s: i32, d: i32| PackageTask { item_line_no: Some(1), ..task("Kỹ thuật", title, s, d) };
+        pkg.tasks = vec![of_item("Đặt loa", -8, -5), of_item("Lắp, thử loa", -1, -1), of_item("Trực âm thanh", 0, 0), task("Điều phối chung", "Nghiệm thu", 1, 3)];
+        let plan = detail_plan_by_package(base(now, start, end), &quoted, &pkg, Some(start), Some(end), now);
+        assert_eq!(plan.tasks.iter().map(|t| (t.phase_index, t.title.as_str())).collect::<Vec<_>>(), [(0, "Đặt loa"), (0, "Lắp, thử loa"), (0, "Trực âm thanh"), (1, "Hoa tươi"), (2, "Nghiệm thu")]);
+        assert!(plan.tasks[..3].iter().all(|t| t.quotation_item_id == Some(quoted[0].0)), "việc chi tiết vẫn gắn hạng mục báo giá");
+        assert_eq!(plan.tasks[3].quotation_item_id, Some(quoted[1].0), "hạng mục gói không có thì giữ một công việc");
+        assert_eq!(plan.tasks[4].quotation_item_id, None);
+        assert_eq!((plan.tasks[2].planned_start_at, plan.tasks[2].due_date), (start, end));
+        assert_eq!((plan.phases[0].planned_start_at, plan.phases[0].planned_end_at), (start - Duration::days(8), end));
+        assert_eq!(plan.phases[2].name, "Điều phối chung");
+        // Sự kiện còn 2 ngày: không việc nào bắt đầu trong quá khứ hoặc có thời lượng bằng 0
+        let soon = now + Duration::days(2);
+        let rush = detail_plan_by_package(base(now, soon, soon + Duration::hours(2)), &quoted, &pkg, Some(soon), Some(soon + Duration::hours(2)), now);
+        assert!(rush.tasks.iter().all(|t| t.planned_start_at >= now && t.due_date > t.planned_start_at));
     }
 
     #[test]

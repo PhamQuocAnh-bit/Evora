@@ -17,6 +17,22 @@ import type { EventRecord } from '../../../types/models'
 import { compactMoney, date, dateTime, money } from '../../../utils/format'
 
 const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10)
+/**
+ * Gợi ý hạn từ tên đợt theo điều kiện trên báo giá: "trước sự kiện 7 ngày", "sau nghiệm thu", "khi ký hợp đồng"…
+ * Không đoán được thì để trống để người lập tự chọn, không mặc định hôm nay.
+ */
+function suggestedDue(name: string, event: { start_time?: string; end_time?: string }): string {
+  const text = name.toLowerCase()
+  const days = Number(text.match(/(\d+)\s*ngày/)?.[1])
+  const shift = (from: string, by: number) => {
+    const day = new Date(new Date(from).getTime() + 7 * 3600_000 + by * 86_400_000).toISOString().slice(0, 10)
+    return day < today() ? today() : day
+  }
+  if (/(^|\s)ký(\s|$)|cọc/.test(text)) return today()
+  if (text.includes('trước') && event.start_time) return shift(event.start_time, -(days || 1))
+  if (/sau|nghiệm thu|quyết toán/.test(text) && event.start_time) return shift(event.end_time || event.start_time, days || 7)
+  return ''
+}
 const parse = (value: string) => Number(value.replace(/\D/g, '')) || 0
 const fmt = (value: number) => (value ? value.toLocaleString('vi-VN') : '')
 
@@ -26,7 +42,9 @@ export async function openFile(id: string) {
   window.open(url, '_blank', 'noopener')
 }
 
-export function PaymentsApiTab({ event, canManage, canConfirm }: { event: Pick<EventRecord, 'id' | 'status'>; canManage: boolean; canConfirm: boolean }) {
+type PaymentEvent = Pick<EventRecord, 'id' | 'status'> & Partial<Pick<EventRecord, 'start_time' | 'end_time'>>
+
+export function PaymentsApiTab({ event, canManage, canConfirm }: { event: PaymentEvent; canManage: boolean; canConfirm: boolean }) {
   const api = useApi()
   const [view, setView] = useState<ApiPaymentView | null>(null)
   const [failed, setFailed] = useState(false)
@@ -123,12 +141,12 @@ function InstallmentRow({ item, canManage, canConfirm, onRecord, onConfirm, onRe
 
 interface Row { id?: string; name: string; amount: string; due_date: string; change_request_id: string }
 
-function PlanModal({ event, view, onClose, onSaved }: { event: Pick<EventRecord, 'id' | 'status'>; view: ApiPaymentView; onClose: () => void; onSaved: (v: ApiPaymentView) => void }) {
+function PlanModal({ event, view, onClose, onSaved }: { event: PaymentEvent; view: ApiPaymentView; onClose: () => void; onSaved: (v: ApiPaymentView) => void }) {
   const toast = useToast()
   const [changes, setChanges] = useState<ApiChangeRequest[]>([])
   const initial: Row[] = view.installments.length
     ? view.installments.map((i) => ({ id: i.id, name: i.name, amount: String(i.amount), due_date: i.due_date, change_request_id: i.change_request_id ?? '' }))
-    : (view.suggestion.length ? view.suggestion : [{ name: 'Thanh toán 100%', percent: 100, amount: view.quotation_total }]).map((s) => ({ name: s.name, amount: String(s.amount), due_date: today(), change_request_id: '' }))
+    : (view.suggestion.length ? view.suggestion : [{ name: 'Thanh toán 100%', percent: 100, amount: view.quotation_total }]).map((s) => ({ name: s.name, amount: String(s.amount), due_date: suggestedDue(s.name, event), change_request_id: '' }))
   const [rows, setRows] = useState<Row[]>(initial)
   const [saving, setSaving] = useState(false)
   useEffect(() => { void opsApi.changeRequests(event.id).then((list) => setChanges(list.filter((c) => c.status === 'accepted' && (c.cost_impact ?? 0) > 0))).catch(() => setChanges([])) }, [event.id])
@@ -165,6 +183,8 @@ function PlanModal({ event, view, onClose, onSaved }: { event: Pick<EventRecord,
           {unplanned.map((c) => <Button key={c.id} size="sm" variant="secondary" onClick={() => setRows([...rows, { name: `Phát sinh: ${c.title}`.slice(0, 150), amount: String(c.cost_impact ?? 0), due_date: today(), change_request_id: c.id }])}>+ Đợt phát sinh {c.code} ({money(c.cost_impact ?? 0)})</Button>)}
         </div>
         <p className={diff === 0 ? 'text-sm text-emerald-700' : 'text-sm text-red-600'}>Tổng {money(total)} {diff === 0 ? '– khớp số phải thu' : `– chênh lệch ${money(diff)}`}</p>
+        {rows.some((r) => !r.due_date) ? <p className="text-sm text-red-600">Chọn hạn thanh toán cho mọi đợt.</p>
+          : !view.installments.length && <p className="text-xs text-slate-500">Hạn được gợi ý theo ngày sự kiện – chỉnh lại nếu hợp đồng ghi khác.</p>}
       </div>
     </Modal>
   )
@@ -192,18 +212,30 @@ function RecordModal({ installment, onClose, onSaved }: { installment: ApiInstal
     } catch (e) { toast.error((e as Error).message) } finally { setUploading(false) }
   }
   const amount = parse(form.amount)
+  // UC-13 7a: bấm Lưu khi còn thiếu thì chỉ rõ từng ô cần bổ sung, không khóa nút im lặng
+  const [tried, setTried] = useState(false)
+  const problems = {
+    amount: !amount ? 'Nhập số tiền khách đã thanh toán.' : amount > left ? `Không vượt quá số còn phải thu (${money(left)}).` : undefined,
+    paid_at: !form.paid_at ? 'Chọn ngày thanh toán.' : undefined,
+    file: !form.file ? 'Tải lên hoặc chọn chứng từ thanh toán.' : undefined,
+  }
+  const shown: Partial<typeof problems> = tried ? problems : {}
+  const save = () => {
+    if (Object.values(problems).some(Boolean)) { setTried(true); return }
+    void api.run(() => paymentApi.record(installment.id, { amount, paid_at: form.paid_at, payment_method: form.method, note: form.note.trim() || undefined, evidence_file_id: form.file, idempotency_key: key }), 'Đã ghi nhận – chờ Kế toán xác nhận').then((ok) => { if (ok) onSaved() })
+  }
   return (
     <Modal open onClose={onClose} title={`Ghi nhận thanh toán – ${installment.name}`} description={`Còn phải thu của đợt: ${money(left)}. Khoản ghi nhận chờ Kế toán xác nhận.`}
       footer={<><Button variant="secondary" onClick={onClose}>Hủy</Button>
-        <Button disabled={!amount || amount > left || !form.paid_at || !form.file} onClick={() => void api.run(() => paymentApi.record(installment.id, { amount, paid_at: form.paid_at, payment_method: form.method, note: form.note.trim() || undefined, evidence_file_id: form.file, idempotency_key: key }), 'Đã ghi nhận – chờ Kế toán xác nhận').then((ok) => { if (ok) onSaved() })}>Lưu</Button></>}>
+        <Button loading={api.busy || uploading} onClick={save}>Lưu</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Số tiền khách thanh toán" required>{(id) => <Input id={id} inputMode="numeric" className="text-right" value={fmt(amount)} onChange={(e) => setForm({ ...form, amount: e.target.value })} />}</Field>
-        <Field label="Ngày thanh toán" required>{(id) => <Input id={id} type="date" max={today()} value={form.paid_at} onChange={(e) => setForm({ ...form, paid_at: e.target.value })} />}</Field>
+        <Field label="Số tiền khách thanh toán" required error={shown.amount}>{(id) => <Input id={id} invalid={!!shown.amount} inputMode="numeric" className="text-right" value={fmt(amount)} onChange={(e) => setForm({ ...form, amount: e.target.value })} />}</Field>
+        <Field label="Ngày thanh toán" required error={shown.paid_at}>{(id) => <Input id={id} invalid={!!shown.paid_at} type="date" max={today()} value={form.paid_at} onChange={(e) => setForm({ ...form, paid_at: e.target.value })} />}</Field>
         <Field label="Phương thức thanh toán" required>{(id) => <Select id={id} value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value as PaymentMethod })} options={Object.entries(PAYMENT_METHOD).map(([value, label]) => ({ value, label }))} />}</Field>
         <Field label="Nội dung / ghi chú">{(id) => <Input id={id} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="VD: UNC số …" />}</Field>
-        <Field label="Chứng từ thanh toán" required className="sm:col-span-2">{() => (
+        <Field label="Chứng từ thanh toán" required error={shown.file} className="sm:col-span-2">{(id) => (
           <div className="flex flex-wrap items-center gap-2">
-            <div className="min-w-56 flex-1"><Select value={form.file} onChange={(e) => setForm({ ...form, file: e.target.value })} placeholder={files.length ? 'Chọn chứng từ đã có' : 'Chưa có chứng từ – tải lên'} options={files.map((f) => ({ value: f.id, label: `${f.title || f.original_name} · ${dateTime(f.uploaded_at)}` }))} /></div>
+            <div className="min-w-56 flex-1"><Select id={id} value={form.file} onChange={(e) => setForm({ ...form, file: e.target.value })} placeholder={files.length ? 'Chọn chứng từ đã có' : 'Chưa có chứng từ – tải lên'} options={files.map((f) => ({ value: f.id, label: `${f.title || f.original_name} · ${dateTime(f.uploaded_at)}` }))} /></div>
             <label className="cursor-pointer text-sm font-medium text-blue-700 hover:underline">
               <input type="file" accept={FILE_ACCEPT} className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f) }} />
               {uploading ? 'Đang tải…' : '+ Tải chứng từ'}

@@ -79,6 +79,7 @@ fn storage_keys_never_contain_user_input() {
 #[test]
 fn entity_and_document_types() {
     assert_eq!(EntityType::parse("event_cost"), Some(EntityType::EventCost));
+    assert_eq!(EntityType::parse("task_comment"), Some(EntityType::TaskComment));
     assert_eq!(EntityType::parse("events"), None);
     assert_eq!(validate_document_type(Some("receipt")), Ok(Some("receipt".into())));
     assert_eq!(validate_document_type(Some(" ")), Ok(None));

@@ -106,6 +106,12 @@ pub struct PlanTaskInput {
     pub lead_id: Option<Uuid>,
     #[serde(default)]
     pub collaborator_ids: Vec<Uuid>,
+    /// Hạng mục báo giá mà công việc này thực hiện (None = việc nội bộ, không nằm trong báo giá)
+    #[serde(default)]
+    pub quotation_item_id: Option<Uuid>,
+    /// Công việc có cần tệp minh chứng khi hoàn thành không (không gửi = cần)
+    #[serde(default = "super::evidence_by_default")]
+    pub requires_evidence: bool,
 }
 impl PlanTaskInput {
     /// Khóa tham chiếu: `key` client đặt, ngược lại là `id` của công việc đã có
@@ -179,6 +185,20 @@ pub struct EventPlan {
     pub updated_at: DateTime<Utc>,
 }
 
+/// Báo giá làm căn cứ lập kế hoạch (không kèm giá vốn)
+#[derive(Clone, Debug, Serialize)]
+pub struct PlanQuotation {
+    pub id: Uuid,
+    pub version: i32,
+    pub items: Vec<super::QuotationItem>,
+}
+impl From<super::Quotation> for PlanQuotation {
+    fn from(q: super::Quotation) -> Self {
+        let items = q.items.into_iter().map(|item| super::QuotationItem { unit_cost: None, ..item }).collect();
+        Self { id: q.id, version: q.version, items }
+    }
+}
+
 /// Màn hình lập kế hoạch: bản mới nhất + giai đoạn + công việc đang soạn
 #[derive(Clone, Debug, Serialize)]
 pub struct PlanView {
@@ -187,6 +207,8 @@ pub struct PlanView {
     pub team: Vec<TeamMember>,
     pub phases: Vec<PlanPhase>,
     pub tasks: Vec<EventTask>,
+    /// Báo giá đã chốt của sự kiện – căn cứ lập kế hoạch
+    pub quotation: PlanQuotation,
     /// Người xem có thể lưu nháp / gửi kế hoạch lúc này không
     pub editable: bool,
 }
@@ -439,6 +461,19 @@ pub fn plan_missing_items(team_size: usize, phases: &[PlanPhase], tasks: &[Event
         missing.push("Các công việc phụ thuộc vòng lẫn nhau".to_owned());
     }
     missing
+}
+
+/// Kế hoạch phải tổ chức đủ những gì đã báo giá: mỗi hạng mục (id, tên) cần ít nhất một công việc.
+/// Kế hoạch chưa có công việc nào thì `plan_missing_items` đã báo, không liệt kê lại từng hạng mục.
+pub fn uncovered_quotation_items(items: &[(Uuid, String)], tasks: &[EventTask]) -> Vec<String> {
+    if tasks.is_empty() {
+        return Vec::new();
+    }
+    items
+        .iter()
+        .filter(|(id, _)| !tasks.iter().any(|task| task.quotation_item_id == Some(*id)))
+        .map(|(_, name)| format!("Hạng mục báo giá \"{name}\": chưa có công việc trong kế hoạch"))
+        .collect()
 }
 
 /// Cột `event_tasks.phase` (3 pha cũ, vẫn dùng ở màn hình hiện tại) suy từ thời hạn so với thời gian sự kiện

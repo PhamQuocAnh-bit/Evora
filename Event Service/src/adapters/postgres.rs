@@ -44,6 +44,7 @@ mod issues;
 mod costs;
 mod payments;
 mod closure;
+mod task_comments;
 
 #[async_trait]
 impl EventRepository for PgEventRepository {
@@ -124,6 +125,12 @@ impl EventRepository for PgEventRepository {
     }
     async fn set_budgets(&self, event_id: Uuid, items: &[BudgetLine]) -> Result<(), EventError> {
         PgEventRepository::set_budgets(self, event_id, items).await
+    }
+    async fn task_comments(&self, task_id: Uuid) -> Result<Vec<TaskComment>, EventError> {
+        PgEventRepository::task_comments(self, task_id).await
+    }
+    async fn add_task_comment(&self, task_id: Uuid, actor: Uuid, role: &str, input: NewTaskComment, outbox: Outbox<'_, TaskComment>) -> Result<TaskComment, EventError> {
+        PgEventRepository::add_task_comment(self, task_id, actor, role, input, outbox).await
     }
     async fn list_event_updates(&self, event_id: Uuid) -> Result<Vec<EventUpdate>, EventError> {
         PgEventRepository::list_event_updates(self, event_id).await

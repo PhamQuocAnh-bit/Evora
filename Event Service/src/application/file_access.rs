@@ -5,6 +5,9 @@ impl EventUseCases {
     /// Đối tượng không tồn tại / chưa hỗ trợ (payment trước T-402) cũng là `Ok(None)` – File không phân biệt được với
     /// "không có quyền" nên không dò được dữ liệu. Kết quả: (sự kiện, quan hệ, được chia sẻ cho khách).
     pub async fn file_access(&self, p: &Principal, entity: FileEntity, entity_id: Uuid, action: FileAction, uploaded_by_me: bool) -> Result<Option<(Uuid, &'static str, bool)>, EventError> {
+        if entity == FileEntity::TaskComment {
+            return self.comment_file_access(p, entity_id, action).await;
+        }
         let Some(target) = self.repository.file_target(entity, entity_id, p.user_id).await? else {
             return Ok(None);
         };

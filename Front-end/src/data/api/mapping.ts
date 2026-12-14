@@ -90,7 +90,7 @@ export function toRequest(r: ApiRequest, evaluations: ApiEvaluation[]): EventReq
 function toQuotation(q: ApiQuotation): Quotation {
   return {
     id: q.id,
-    quotation_code: shortCode('BG', q.event_request_id),
+    quotation_code: quotationCode(q.event_request_id),
     event_request_id: q.event_request_id,
     customer_id: q.customer_id ?? undefined,
     created_by: q.created_by,
@@ -130,6 +130,10 @@ function toResponses(q: ApiQuotation): QuotationResponse[] {
   return [{ id: `${q.id}-response`, quotation_id: q.id, response_type: type, content, created_at: q.responded_at }]
 }
 
+/** UC-10: 'assigned' tách thành Chờ phân công / Đã phân công theo staffing_completed_at */
+export const eventStatusOf = (e: { status: string; staffing_completed_at?: string | null }): EventStatus =>
+  e.status === 'assigned' && e.staffing_completed_at ? 'STAFFED' : EVENT_STATUS[e.status] ?? 'WAITING_PLAN'
+
 function toEvent(e: ApiEvent, requests: ApiRequest[], quotes: ApiQuotation[], tasks: ApiTask[]): EventRecord {
   const request = requests.find((r) => r.id === e.event_request_id)
   const quote = quotes.find((q) => q.id === e.quotation_id)
@@ -151,8 +155,7 @@ function toEvent(e: ApiEvent, requests: ApiRequest[], quotes: ApiQuotation[], ta
     manager_id: request?.assigned_manager_id ?? e.event_manager_id,
     event_manager_id: e.event_manager_id,
     member_ids: members,
-    // UC-10: 'assigned' tách thành Chờ phân công / Đã phân công theo staffing_completed_at
-    status: e.status === 'assigned' && e.staffing_completed_at ? 'STAFFED' : EVENT_STATUS[e.status] ?? 'WAITING_PLAN',
+    status: eventStatusOf(e),
     cover: cover(e.id),
     created_at: e.created_at,
     status_reason: e.status_reason ?? undefined,
@@ -182,6 +185,8 @@ export function toTask(t: ApiTask): EventTask {
     phase_name: (t as { phase_name?: string | null }).phase_name ?? undefined,
     phase_order: (t as { phase_order?: number | null }).phase_order ?? undefined,
     lead_id: (t as { lead_id?: string | null }).lead_id ?? undefined,
+    requires_evidence: t.requires_evidence !== false,
+    comment_count: (t as { comment_count?: number }).comment_count ?? 0,
     checklist_total: (t as { checklist_total?: number }).checklist_total ?? 0,
     checklist_done: (t as { checklist_done?: number }).checklist_done ?? 0,
   }

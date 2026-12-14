@@ -66,7 +66,7 @@ const event = (await call(R('/events'), 'POST', { quotation_id: q.data.id, name:
 const E = (p = '') => `${EV}/events/${event.id}${p}`
 const phase = { key: 'p1', name: 'Chuẩn bị', planned_start_at: day(1), planned_end_at: day(18), objective: 'Chuẩn bị', note: null }
 const task = (title, visible) => ({ id: null, phase_key: 'p1', title, description: null, planned_start_at: day(1), due_date: day(15), priority: 'high', is_customer_visible: visible, planned_resources: [{ type: 'personnel', name: 'Kỹ thuật', quantity: 1, unit: 'người' }] })
-const plan = await call(E('/plan'), 'PUT', { summary: 'KH', team: [{ user_id: sub(staff) }], phases: [phase], tasks: [{ ...task('Dựng sân khấu', true), lead_id: sub(staff) }, { ...task('Đối soát nội bộ', false), lead_id: sub(staff) }] }, em.token)
+const plan = await call(E('/plan'), 'PUT', { summary: 'KH', team: [{ user_id: sub(staff) }], phases: [phase], tasks: [{ ...task('Dựng sân khấu', true), quotation_item_id: q.data.items[0].id, lead_id: sub(staff) }, { ...task('Đối soát nội bộ', false), lead_id: sub(staff) }] }, em.token)
 const [t1, t2] = ['Dựng sân khấu', 'Đối soát nội bộ'].map((title) => plan.data.tasks.find((t) => t.title === title).id)
 await call(E('/plan/submit'), 'POST', null, em.token)
 // Phân công nằm trong kế hoạch: Quản lý xác nhận = phân công có hiệu lực

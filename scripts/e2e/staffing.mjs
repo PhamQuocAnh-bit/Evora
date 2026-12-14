@@ -76,7 +76,7 @@ const resource = [{ type: 'personnel', name: 'Kỹ thuật', quantity: 4, unit: 
 const phase = { key: 'p1', name: 'Chuẩn bị', planned_start_at: day(30), planned_end_at: day(40), objective: 'Dàn dựng', note: null }
 const [s1, s2] = [sub(staff), sub(staff2)]
 const team = [{ user_id: s1, project_role: 'Âm thanh' }, { user_id: s2, project_role: 'Lễ tân' }]
-const task = (title, lead, collaborators = []) => ({ id: null, phase_key: 'p1', title, description: null, planned_start_at: day(31), due_date: day(39), priority: 'high', is_customer_visible: true, planned_resources: resource, lead_id: lead, collaborator_ids: collaborators })
+const task = (title, lead, collaborators = []) => ({ id: null, phase_key: 'p1', title, description: null, planned_start_at: day(31), due_date: day(39), priority: 'high', is_customer_visible: true, planned_resources: resource, quotation_item_id: q.items[0].id, lead_id: lead, collaborator_ids: collaborators })
 const planBody = (tasks, members = team) => ({ summary: 'Kế hoạch gala', team: members, phases: [phase], tasks })
 
 // ===== Bước 5: thành viên Team dự án phải là Nhân viên thực hiện đang hoạt động =====

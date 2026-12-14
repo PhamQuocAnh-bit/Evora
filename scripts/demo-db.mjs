@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 export const DEMO_ENV_DIR = join(root, '.build', 'demo-env')
 export const DEMO_SECRET_FILE = join(DEMO_ENV_DIR, 'demo.env')
+export const DEMO_R2_FILE = join(DEMO_ENV_DIR, 'r2.env')
 export const DEMO_OTP_FILE = join(root, '.build', 'dev-otp-demo.log')
 export const DEMO_ADMIN_EMAIL = 'admin@evora.test'
 const SERVICES = ['Identity Service', 'Event Service', 'File Service', 'Notification Service']
@@ -83,7 +84,25 @@ export function demoPassword() {
   return value
 }
 
+/** Kho tệp Cloudflare R2 cho bản demo: chỉ khi r2.env ghi USE_R2=yes; còn lại giữ kho trên máy. Dev / test không bao giờ dùng. */
+function r2Settings() {
+  if (!existsSync(DEMO_R2_FILE)) return null
+  const env = Object.fromEntries(parse(readFileSync(DEMO_R2_FILE, 'utf8')).map(([k, v]) => [k.trim(), unquote(v.trim())]))
+  if (env.USE_R2?.toLowerCase() !== 'yes') return null
+  const missing = ['R2_ENDPOINT', 'R2_BUCKET', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY'].filter((k) => !env[k])
+  if (missing.length) throw new Error(`r2.env còn thiếu: ${missing.join(', ')}`)
+  let endpoint
+  // Dashboard hiện địa chỉ kèm /tên-bucket: chỉ lấy phần máy chủ
+  try { endpoint = new URL(env.R2_ENDPOINT).origin } catch { throw new Error('R2_ENDPOINT phải có dạng https://<ACCOUNT_ID>.r2.cloudflarestorage.com') }
+  if (!endpoint.startsWith('https://')) throw new Error('R2_ENDPOINT phải bắt đầu bằng https://')
+  return {
+    STORAGE_DRIVER: 's3', S3_PROVIDER: 's3', S3_ENDPOINT: endpoint, S3_PUBLIC_ENDPOINT: endpoint, S3_BUCKET: env.R2_BUCKET,
+    S3_REGION: 'auto', S3_ACCESS_KEY: env.R2_ACCESS_KEY_ID, S3_SECRET_KEY: env.R2_SECRET_ACCESS_KEY,
+  }
+}
+
 function writeEnvFiles(dbs) {
+  const r2 = r2Settings()
   for (const [service, { demo, url }] of Object.entries(dbs)) {
     const lines = parse(readFileSync(join(root, service, '.env'), 'utf8'))
     const out = []
@@ -91,6 +110,7 @@ function writeEnvFiles(dbs) {
     for (const [key, value] of lines) {
       seen.add(key)
       if (key === 'REDIS_URL') continue
+      if (service === 'File Service' && r2 && key in r2) continue
       if (key === 'SMTP_HOST') { out.push('SMTP_HOST='); continue }
       if (key === 'DATABASE_URL') {
         const u = new URL(url)
@@ -109,6 +129,7 @@ function writeEnvFiles(dbs) {
       if (!seen.has('OTP_DEV_FILE')) out.push(`OTP_DEV_FILE=${fwd(DEMO_OTP_FILE)}`)
       if (!seen.has('BOOTSTRAP_ADMIN_EMAILS')) out.push(`BOOTSTRAP_ADMIN_EMAILS=${DEMO_ADMIN_EMAIL}`)
     }
+    if (service === 'File Service' && r2) out.push(...Object.entries(r2).map(([k, v]) => `${k}=${v}`))
     const dir = join(DEMO_ENV_DIR, service)
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, '.env'), `# Sinh tự động bởi scripts/demo-db.mjs (T-702) – DB DEMO, KHÔNG commit\n${out.join('\n')}\n`, { encoding: 'utf8', mode: 0o600 })
@@ -125,10 +146,12 @@ export function demoDataCounts() {
   }))
 }
 
-export function prepare({ reset = false, quiet = false } = {}) {
+/** keepAccounts: giữ DB Identity (tài khoản, mật khẩu), chỉ làm mới Event / File / Notification */
+export function prepare({ reset: resetAll = false, keepAccounts = false, quiet = false } = {}) {
   const dbs = databases()
   for (const [service, { dev, demo, url }] of Object.entries(dbs)) {
     assertSafe(dev, demo)
+    const reset = resetAll && !(keepAccounts && service === 'Identity Service')
     const exists = psql(url, 'postgres', `select 1 from pg_database where datname = '${demo.replaceAll("'", "''")}'`) === '1'
     if (exists && reset) {
       psql(url, 'postgres', `drop database ${ident(demo)} with (force)`)
@@ -139,9 +162,9 @@ export function prepare({ reset = false, quiet = false } = {}) {
       if (!quiet) console.log(`  Đã tạo DB ${demo} (${service}) – migration chạy khi service khởi động`)
     } else if (!quiet) console.log(`  DB ${demo} đã có (${service})`)
   }
-  if (reset) {
+  if (resetAll) {
     rmSync(join(root, '.build', 'file-storage-demo'), { recursive: true, force: true })
-    rmSync(DEMO_OTP_FILE, { force: true })
+    if (!keepAccounts) rmSync(DEMO_OTP_FILE, { force: true })
   }
   demoPassword()
   writeEnvFiles(dbs)

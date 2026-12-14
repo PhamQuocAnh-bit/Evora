@@ -101,6 +101,9 @@ pub struct ReportOverview {
 pub struct ActivityQuery {
     pub limit: Option<i64>,
     pub offset: Option<i64>,
+    /// Chỉ lịch sử của một hồ sơ: yêu cầu, báo giá, sự kiện, kế hoạch, công việc, thanh toán, vấn đề
+    #[serde(default)]
+    pub request_id: Option<Uuid>,
     #[serde(default)]
     pub entity_type: Option<String>,
     #[serde(default)]
@@ -114,6 +117,7 @@ pub struct ActivityQuery {
 /// Bộ lọc lịch sử đã kiểm tra; mốc thời gian quy về UTC theo giờ Việt Nam (to = hết ngày)
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ActivityFilter {
+    pub request_id: Option<Uuid>,
     pub entity_type: Option<String>,
     pub q: Option<String>,
     pub from: Option<chrono::DateTime<chrono::Utc>>,
@@ -152,7 +156,7 @@ impl ActivityQuery {
         }
         let vn = chrono::FixedOffset::east_opt(7 * 3600).expect("UTC+7");
         let at = |d: chrono::NaiveDate| d.and_hms_opt(0, 0, 0).and_then(|t| t.and_local_timezone(vn).single()).map(|t| t.with_timezone(&chrono::Utc));
-        Ok(ActivityFilter { entity_type, q, from: self.from.and_then(at), to: self.to.and_then(|d| d.succ_opt()).and_then(at) })
+        Ok(ActivityFilter { request_id: self.request_id, entity_type, q, from: self.from.and_then(at), to: self.to.and_then(|d| d.succ_opt()).and_then(at) })
     }
 }
 

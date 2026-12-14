@@ -233,7 +233,11 @@ export interface EventTask {
   phase_order?: number
   /** Người phụ trách chính; việc con (checklist) đã xong / tổng */
   lead_id?: string
+  /** Phải có tệp minh chứng mới hoàn thành được */
+  requires_evidence?: boolean
   checklist_total?: number
+  /** Số góp ý trao đổi với khách hàng (chế độ API) */
+  comment_count?: number
   checklist_done?: number
 }
 

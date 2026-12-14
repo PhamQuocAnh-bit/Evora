@@ -271,9 +271,9 @@ async function main() {
     expectStatus(await call('events', `/requests/${ctx.request}/evaluations`, { method: 'POST', token: manager, body: { feasibility: 'feasible', scope_note: 'Trọn gói', conclusion: 'Khả thi' } }), 201)
   })
   await test('Flow', 'UC-05 Lập báo giá có chiết khấu + VAT, tổng tiền tính đúng ở backend', async () => {
-    const r = await call('events', `/requests/${ctx.request}/quotations`, { method: 'POST', token: manager, body: { valid_until: future(14).slice(0, 10), payment_method: 'Chuyển khoản', payment_terms: 'Cọc 40%', discount_amount: 1_000_000, vat_rate: 8, items: [{ item_name: 'Sân khấu', unit: 'Gói', quantity: 1, unit_price: 6_000_000 }, { item_name: 'MC', unit: 'Người', quantity: 2, unit_price: 2_000_000 }] } })
-    expectStatus(r, 201); expect(r.body.total_amount === 9_720_000, `tổng sai: ${r.body.total_amount}`); expect(r.body.items[1].unit === 'Người', 'mất đơn vị tính')
-    ctx.quote = r.body.id
+    const r = await call('events', `/requests/${ctx.request}/quotations`, { method: 'POST', token: manager, body: { valid_until: future(14).slice(0, 10), payment_method: 'Chuyển khoản', payment_terms: 'Cọc 40%', discount_amount: 1_000_000, vat_rate: 8, items: [{ item_name: 'Sân khấu', unit: 'Gói', quantity: 2, unit_price: 5_000_000 }] } })
+    expectStatus(r, 201); expect(r.body.total_amount === 9_720_000, `tổng sai: ${r.body.total_amount}`); expect(r.body.items[0].unit === 'Gói', 'mất đơn vị tính')
+    ctx.quote = r.body.id; ctx.quoteItems = r.body.items.map((i) => i.id)
   })
   await test('Flow', 'Khách hàng không thấy báo giá nháp', async () => {
     const r = await call('events', `/requests/${ctx.request}/quotations`, { token: customerA.access_token })
@@ -312,9 +312,9 @@ async function main() {
       team: [{ user_id: staffId, project_role: 'Sân khấu' }, { user_id: staff2Id, project_role: 'Hậu cần' }],
       phases: [{ key: 'p1', name: 'Chuẩn bị', planned_start_at: future(20), planned_end_at: future(39) }],
       tasks: [{ id: ctx.task, phase_key: 'p1', title: 'Dựng sân khấu', priority: 'high', planned_start_at: future(25), due_date: future(30), is_customer_visible: true,
-        planned_resources: [{ type: 'personnel', name: 'Kỹ thuật sân khấu', quantity: 4, unit: 'người' }], lead_id: staffId, collaborator_ids: [staff2Id] }],
+        planned_resources: [{ type: 'personnel', name: 'Kỹ thuật sân khấu', quantity: 4, unit: 'người' }], quotation_item_id: ctx.quoteItems[0], lead_id: staffId, collaborator_ids: [staff2Id] }],
     } })
-    expectStatus(plan, 200, 'lưu nháp'); expect(plan.body.plan?.status === 'draft' && plan.body.tasks[0]?.id === ctx.task, 'nháp sai / mất công việc đã có')
+    expectStatus(plan, 200, 'lưu nháp'); expect(plan.body.plan?.status === 'draft' && plan.body.tasks.some((t) => t.id === ctx.task), 'nháp sai / mất công việc đã có')
     expectStatus(await call('events', `/events/${ctx.event}/status`, { method: 'PUT', token: em, body: { status: 'planning' } }), 200, 'planning')
     // UC-09: Quản lý xác nhận → sự kiện "Chờ phân công"
     expectStatus(await call('events', `/events/${ctx.event}/status`, { method: 'PUT', token: manager, body: { status: 'assigned' } }), 200, 'assigned')
@@ -326,7 +326,7 @@ async function main() {
   await test('Flow', 'Hồi quy lỗi: công việc nhiều người thực hiện không bị lặp, có assignee_ids', async () => {
     const r = await call('events', `/events/${ctx.event}/tasks`, { token: em })
     expectStatus(r, 200); expect(r.body.filter((t) => t.id === ctx.task).length === 1, 'bị lặp')
-    expect(r.body[0].assignee_ids.length === 2, 'thiếu assignee_ids')
+    expect(r.body.find((t) => t.id === ctx.task).assignee_ids.length === 2, 'thiếu assignee_ids')
   })
   await test('Flow', 'Kế hoạch được xác nhận = hoàn tất phân công; QLSK bắt đầu triển khai', async () => {
     const event = await call('events', `/events/${ctx.event}`, { token: em })
