@@ -1,18 +1,21 @@
 import { FileImage, FileSpreadsheet, FileText } from 'lucide-react'
+import { can, PERM } from '../../../app/permissions'
 import { StatusTimeline } from '../../../components/portal/StatusTimeline'
 import { StatusBadge } from '../../../components/ui/Badge'
 import { Avatar, Card, CardHeader, EmptyState } from '../../../components/ui/Card'
 import { EVENT_STATUS, TASK_STATUS } from '../../../constants/status'
 import { userName } from '../../../data/selectors'
-import { useStore } from '../../../data/store'
+import { useCurrentUser, useStore } from '../../../data/store'
 import type { EventRecord, EventStatus, TaskStatus } from '../../../types/models'
 import { dateTime, relative } from '../../../utils/format'
+import { LiveActivityFeed } from '../../dashboard/LiveActivityFeed'
 
 const ICON = { IMAGE: <FileImage className="size-5 text-sky-500" />, PDF: <FileText className="size-5 text-red-500" />, EXCEL: <FileSpreadsheet className="size-5 text-emerald-600" /> }
 
 /** Tài liệu / minh chứng của sự kiện và lịch sử thay đổi trạng thái (FR-31) */
 export function HistoryTab({ event }: { event: EventRecord }) {
   const { data, apiMode } = useStore()
+  const user = useCurrentUser()
   const tasks = data.tasks.filter((task) => task.event_id === event.id)
   const files = tasks.flatMap((task) => task.evidences.map((file) => ({ ...file, task: task.title })))
   const taskIds = new Set(tasks.map((task) => task.id))
@@ -21,8 +24,10 @@ export function HistoryTab({ event }: { event: EventRecord }) {
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
 
   return (
-    <div className="grid gap-6 xl:grid-cols-5">
-      <Card className="xl:col-span-3">
+    <div className="grid items-start gap-6 xl:grid-cols-5">
+      {apiMode && can(user, [PERM.EVENT_SUPERVISE, PERM.EVENT_MANAGE]) ? (
+        <div className="xl:col-span-3"><LiveActivityFeed title="Lịch sử sự kiện" requestId={event.event_request_id} version={event.status} /></div>
+      ) : <Card className="xl:col-span-3">
         <CardHeader title={apiMode ? 'Lịch sử trạng thái' : 'Lịch sử hoạt động'} description={apiMode ? 'Ai đổi trạng thái, khi nào, lý do' : `${logs.length} bản ghi`} />
         {apiMode ? <StatusTimeline kind="event" id={event.id} version={event.status} /> : !logs.length ? <EmptyState title="Chưa có hoạt động" /> : (
           <ol className="px-5 py-4">
@@ -49,7 +54,7 @@ export function HistoryTab({ event }: { event: EventRecord }) {
             })}
           </ol>
         )}
-      </Card>
+      </Card>}
       <Card className="xl:col-span-2">
         <CardHeader title="Tài liệu & minh chứng" description={`${files.length} tệp`} />
         {!files.length ? <EmptyState title="Chưa có tài liệu" description="Minh chứng công việc nhân viên tải lên sẽ hiển thị tại đây." /> : (

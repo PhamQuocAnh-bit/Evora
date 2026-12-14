@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CheckCircle2, PartyPopper, Star } from 'lucide-react'
+import { CheckCircle2, PartyPopper } from 'lucide-react'
 import { BRAND } from '../../constants/brand'
 import { AuroraBackground } from '../portal/Visuals'
 import { Logo } from './Logo'
@@ -50,10 +50,6 @@ export function AuthLayout({ title, description, children, footer }: { title: st
               <li key={item} className="flex items-center gap-2.5"><CheckCircle2 className="size-4 text-fuchsia-300" />{item}</li>
             ))}
           </ul>
-          <div className="mt-8 flex items-center gap-3 text-sm text-white/70">
-            <div className="flex text-amber-400">{Array.from({ length: 5 }, (_, i) => <Star key={i} className="size-4 fill-current" />)}</div>
-            <span><b className="text-white">4.9/5</b> từ hơn 300 khách hàng</span>
-          </div>
         </div>
       </div>
     </div>

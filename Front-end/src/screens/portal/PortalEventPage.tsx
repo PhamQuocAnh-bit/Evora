@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { ArrowLeft, CalendarDays, CheckCircle2, ChevronRight, Circle, Clock, Loader, Mail, MapPin, MessageSquare, Phone, Star, Users, Wallet } from 'lucide-react'
 import { NotFound } from '../../app/guards'
 import { useReloadOnMiss } from '../../data/api/useReloadOnMiss'
@@ -26,7 +26,10 @@ export function PortalEventPage() {
   const { data, apiMode } = useStore()
   const user = useCurrentUser()
   const [phase, setPhase] = useState<string | null>(null)
-  const [openTask, setOpenTask] = useState<string | null>(null)
+  // ?task=<id>: mở thẳng hạng mục (thông báo "Evora trả lời góp ý của bạn")
+  const [params, setParams] = useSearchParams()
+  const openTask = params.get('task')
+  const setOpenTask = (task: string | null) => setParams(task ? { task } : {}, { replace: true, preventScrollReset: true })
   // T-502 / UC-17: tiến độ tổng thể trên MỌI công việc (kể cả việc nội bộ), lý do tạm dừng / hủy, phạm vi dịch vụ đã xác nhận
   const [tracking, setTracking] = useState<ApiTracking | null>(null)
   const [trackingFailed, setTrackingFailed] = useState(false)
@@ -73,12 +76,12 @@ export function PortalEventPage() {
             {apiMode && tracking && tracking.overall_percent === null && <p className="mt-4 text-sm text-white/70">Một số thông tin tiến độ chưa được cập nhật.</p>}
             {upcoming && <div className="mt-8"><p className="mb-3 text-xs font-medium tracking-wider text-white/60 uppercase">Đếm ngược tới ngày diễn ra</p><Countdown target={event.start_time} /></div>}
           </div>
-          <div className="flex items-center gap-5 rounded-2xl bg-white/10 p-5 ring-1 ring-white/15 backdrop-blur-xl">
+          <div className="flex items-center justify-center gap-5 rounded-2xl bg-white/10 p-5 ring-1 ring-white/15 backdrop-blur-xl">
             <ProgressRing value={progress} tone="light" />
-            <div className="text-sm">
+            {tasks.length > 0 && <div className="text-sm">
               <p className="text-2xl font-semibold">{tasks.filter((t) => t.status === 'DONE').length}<span className="text-base text-white/60">/{tasks.length}</span></p>
               <p className="text-white/70">hạng mục hoàn thành</p>
-            </div>
+            </div>}
           </div>
         </div>
       </section>
@@ -101,7 +104,7 @@ export function PortalEventPage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section className="self-start rounded-2xl border border-slate-200/80 bg-white">
           <div className="flex flex-col gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div><h2 className="font-semibold text-slate-900">Tiến độ các hạng mục</h2><p className="text-sm text-slate-500">Nhấn vào hạng mục để xem chi tiết.</p></div>
+            <div><h2 className="font-semibold text-slate-900">Tiến độ các hạng mục</h2><p className="text-sm text-slate-500">{apiMode ? 'Mở hạng mục đang thực hiện để góp ý.' : 'Nhấn vào hạng mục để xem chi tiết.'}</p></div>
             <div className="flex flex-wrap gap-1 rounded-2xl bg-slate-100 p-1">
               {groups.map(({ key, label, tasks: list }) => (
                 <button key={key} onClick={() => setPhase(key)} className={cn('rounded-full px-3 py-1.5 text-xs font-medium whitespace-nowrap transition', current?.key === key ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600 hover:text-slate-900')}>
@@ -170,6 +173,7 @@ export function PortalEventPage() {
 
 function TaskRow({ task, onOpen }: { task: EventTask; onOpen: () => void }) {
   const done = task.status === 'DONE'
+  const comments = task.comment_count ?? task.comments.length
   const working = ['IN_PROGRESS', 'REVIEW', 'ISSUE'].includes(task.status)
   return (
     <li className="flex items-center gap-1">
@@ -182,11 +186,12 @@ function TaskRow({ task, onOpen }: { task: EventTask; onOpen: () => void }) {
           <div className="mt-1.5 flex items-center gap-3">
             <div className="h-1.5 w-full max-w-48 overflow-hidden rounded-full bg-slate-100"><div className={cn('h-full rounded-full', done ? 'bg-emerald-500' : 'bg-gradient-to-r from-brand-500 to-fuchsia-500')} style={{ width: `${task.progress}%` }} /></div>
             <span className="text-xs text-slate-500 tabular-nums">{task.progress}%</span>
+            {comments > 0 && <span className="inline-flex shrink-0 items-center gap-1 text-xs text-brand-600 sm:hidden"><MessageSquare className="size-3.5" />{comments} góp ý</span>}
           </div>
         </div>
         <div className="hidden shrink-0 text-right text-xs text-slate-500 sm:block">
-          <p className="inline-flex items-center gap-1"><Clock className="size-3.5" />{done ? relative(task.updated_at) : `Hạn ${date(task.due_date)}`}</p>
-          {!!task.comments.length && <p className="mt-1 inline-flex items-center gap-1 text-brand-600"><MessageSquare className="size-3.5" />{task.comments.length} trao đổi</p>}
+          <p className="flex items-center justify-end gap-1"><Clock className="size-3.5" />{done ? relative(task.updated_at) : `Hạn ${date(task.due_date)}`}</p>
+          {comments > 0 && <p className="mt-1 flex items-center justify-end gap-1 text-brand-600"><MessageSquare className="size-3.5" />{comments} góp ý</p>}
         </div>
         <ChevronRight className="size-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-brand-500" />
       </button>

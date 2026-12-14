@@ -215,7 +215,7 @@ export interface ApiPackageItem {
   quantity: number; days: number; unit_price: number; unit_cost?: number; details: ItemDetail[]; note: string | null
 }
 export interface ApiPackageTask {
-  id?: string | null; line_no?: number; phase_name: string; title: string; description: string | null
+  id?: string | null; line_no?: number; /** Hạng mục báo giá của gói (line_no); trống = việc chung */ item_line_no?: number | null; phase_name: string; title: string; description: string | null
   start_offset_days: number; due_offset_days: number; priority: 'low' | 'medium' | 'high'; estimated_hours: number | null
   deliverable: string | null; planned_resources: { type: string; name: string; quantity: number; unit: string; note?: string | null }[]
 }

@@ -115,7 +115,7 @@ export function QuotationItemsEditor({ items, setItems, revisionFor, showCost }:
         <table className="stack-table w-full min-w-[960px] text-sm">
           <thead className="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase">
             <tr>
-              <th className="w-8" />
+              <th className="w-16 py-2.5 pl-3 text-left">STT</th>
               <th className="px-2 py-2.5 text-left">Hạng mục</th>
               <th className="w-24 px-2 py-2.5 text-left">ĐVT</th>
               <th className="w-20 px-2 py-2.5 text-right">SL</th>
@@ -131,7 +131,7 @@ export function QuotationItemsEditor({ items, setItems, revisionFor, showCost }:
             return (
               <tbody key={`${groupIndex}-${group.key}`} className="divide-y divide-slate-100 border-t-2 border-slate-200">
                 <tr className="bg-brand-50/40">
-                  <td className="pl-2 text-xs font-semibold text-brand-700">{groupIndex + 1}</td>
+                  <td className="pl-3 font-semibold text-brand-700 tabular-nums">{groupIndex + 1}</td>
                   <td colSpan={showCost ? 6 : 5} className="px-2 py-2">
                     <Input value={group.key} onChange={(e) => renameGroup(group.key, e.target.value)} placeholder="Tên nhóm (Địa điểm, Kỹ thuật, Nhân sự…)" aria-label="Tên nhóm hạng mục" className="h-8 font-semibold" />
                   </td>
@@ -140,7 +140,7 @@ export function QuotationItemsEditor({ items, setItems, revisionFor, showCost }:
                     <IconButton label="Xóa nhóm" size="sm" className="hover:text-red-600" onClick={() => setRemoving(group.key)}><Trash2 className="size-4" /></IconButton>
                   </td>
                 </tr>
-                {group.items.map((item) => {
+                {group.items.map((item, itemIndex) => {
                   const expanded = open.includes(item.id)
                   const days = item.days ?? 1
                   const amount = item.quantity * days * item.unit_price
@@ -148,8 +148,9 @@ export function QuotationItemsEditor({ items, setItems, revisionFor, showCost }:
                   return (
                     <Fragment key={item.id}>
                       <tr className="group align-top">
-                        <td className="pt-3 pl-2">
-                          <button type="button" onClick={() => toggle(item.id)} className="rounded p-0.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="Chi tiết hạng mục">
+                        <td className="self-start pt-3 pl-3 whitespace-nowrap">
+                          <button type="button" onClick={() => toggle(item.id)} className="-ml-1 flex items-center gap-0.5 rounded p-1 text-slate-600 tabular-nums hover:bg-slate-100 hover:text-slate-900" aria-expanded={expanded} aria-label={`Chi tiết hạng mục ${groupIndex + 1}.${itemIndex + 1}`}>
+                            {groupIndex + 1}.{itemIndex + 1}
                             {expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
                           </button>
                         </td>

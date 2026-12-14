@@ -121,7 +121,7 @@ check('Xóa mốc → 204', (await call(`${EV}/milestones/${extraId}`, 'DELETE',
 // Kế hoạch 2 gói, duyệt, giao việc
 const phase = { key: 'p1', name: 'Chuẩn bị', planned_start_at: day(10), planned_end_at: day(38), objective: 'Chuẩn bị', note: null }
 const task = (title, visible = false) => ({ id: null, phase_key: 'p1', title, description: null, planned_start_at: day(11), due_date: day(35), priority: 'high', is_customer_visible: visible, planned_resources: [{ type: 'personnel', name: 'Kỹ thuật', quantity: 2, unit: 'người' }] })
-const plan = await call(E('/plan'), 'PUT', { summary: 'KH', team: [{ user_id: sub(staff) }], phases: [phase], tasks: [{ ...task('Âm thanh'), lead_id: sub(staff) }, { ...task('Đón khách', true), lead_id: sub(staff) }] }, em.token)
+const plan = await call(E('/plan'), 'PUT', { summary: 'KH', team: [{ user_id: sub(staff) }], phases: [phase], tasks: [{ ...task('Âm thanh'), quotation_item_id: fixed.data.items[0].id, lead_id: sub(staff) }, { ...task('Đón khách', true), lead_id: sub(staff) }] }, em.token)
 const [t1, t2] = ['Âm thanh', 'Đón khách'].map((title) => plan.data.tasks.find((t) => t.title === title).id)
 await call(E('/plan/submit'), 'POST', null, em.token)
 // Phân công nằm trong kế hoạch: Quản lý xác nhận = phân công có hiệu lực

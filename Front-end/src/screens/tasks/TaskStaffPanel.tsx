@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Flag, Play, Send, Upload } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
-import { Alert } from '../../components/ui/Card'
 import { Field, Input, Select, Textarea } from '../../components/ui/Form'
 import { useToast } from '../../components/ui/Toast'
 import { eventApi } from '../../data/api/endpoints'
@@ -72,11 +71,12 @@ export function TaskStaffPanel({ detail, report, files, filesError, revision, us
     }
   }
 
+  const needsEvidence = detail.requires_evidence !== false
   const evidenceCount = files.filter((f) => f.document_type === 'evidence').length
   const submit = () => {
-    const missing = [!result.trim() && 'Kết quả công việc', !evidenceCount && 'Ít nhất 1 tệp "Minh chứng"'].filter(Boolean)
-    if (!report || missing.length) { toast.error('Chưa gửi được', `Còn thiếu: ${(missing.length ? missing : ['Tệp minh chứng']).join('; ')}`); return }
-    void api.run(() => eventApi.submitTask(detail.id, { report_id: report.id, result: result.trim() }), 'Đã gửi xác nhận hoàn thành', 'Quản lý sự kiện sẽ kiểm tra kết quả và minh chứng.').then(done)
+    const missing = [!result.trim() && 'Kết quả công việc', needsEvidence && !evidenceCount && 'Ít nhất 1 tệp "Minh chứng"'].filter(Boolean)
+    if (missing.length) { toast.error('Chưa gửi được', `Còn thiếu: ${missing.join('; ')}`); return }
+    void api.run(() => eventApi.submitTask(detail.id, { report_id: report?.id, result: result.trim() }), 'Đã gửi xác nhận hoàn thành', 'Quản lý sự kiện sẽ xem và đánh giá kết quả.').then(done)
   }
 
   function issueForm() {
@@ -95,13 +95,6 @@ export function TaskStaffPanel({ detail, report, files, filesError, revision, us
 
   return (
     <div className="space-y-5">
-      {revision && (
-        <Alert tone="amber" title="Quản lý sự kiện yêu cầu bổ sung / chỉnh sửa">
-          <span className="whitespace-pre-line">{revision.note}</span>
-          <span className="mt-1 block text-xs">Khi gửi lại, bạn cần tải lại tài liệu / hình ảnh minh chứng vào báo cáo mới bên dưới.</span>
-        </Alert>
-      )}
-
       <section className="space-y-3">
         <div className="flex items-center justify-between"><p className="text-sm font-semibold text-slate-900">Cập nhật tiến độ</p><span className="text-sm font-semibold tabular-nums text-brand-700">{progress}%</span></div>
         <input type="range" min={0} max={95} step={5} value={progress} onChange={(e) => setProgress(Number(e.target.value))} className="w-full accent-brand-600" aria-label="Phần trăm tiến độ" />
@@ -115,7 +108,8 @@ export function TaskStaffPanel({ detail, report, files, filesError, revision, us
       </section>
 
       <section className="space-y-3">
-        <p className="text-sm font-semibold text-slate-900">Kết quả & minh chứng</p>
+        <p className="text-sm font-semibold text-slate-900">{needsEvidence ? 'Kết quả & minh chứng' : 'Kết quả'}</p>
+        <p className="text-sm text-slate-600">{needsEvidence ? `Cần ít nhất 1 tệp loại "Minh chứng" để gửi.${revision ? ' Gửi lại thì tải lại minh chứng cho lần này.' : ''}` : 'Công việc này không cần minh chứng. Bạn vẫn có thể đính kèm tệp nếu muốn.'}</p>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <Field label="Loại tài liệu" className="sm:w-64">{(id) => <Select id={id} value={docType} onChange={(e) => setDocType(e.target.value)} options={DOCUMENT_TYPES} />}</Field>
           <label className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium ring-1 ring-inset ring-slate-300 hover:bg-slate-50 ${uploading ? 'pointer-events-none opacity-60' : ''}`}>
@@ -123,8 +117,8 @@ export function TaskStaffPanel({ detail, report, files, filesError, revision, us
             <input type="file" multiple accept={FILE_ACCEPT} className="sr-only" disabled={uploading} onChange={(e) => { void upload(e.target.files); e.target.value = '' }} />
           </label>
         </div>
-        <p className="text-xs text-slate-500">JPG, PNG, WEBP, PDF, DOCX, XLSX – tối đa 20 MB mỗi tệp. Cần ít nhất 1 tệp loại "Minh chứng" để gửi xác nhận.</p>
-        <TaskFiles files={files} error={filesError} canDelete={(f) => f.uploaded_by === userId} onChanged={onChanged} />
+        <p className="text-xs text-slate-500">JPG, PNG, WEBP, PDF, DOCX, XLSX – tối đa 20 MB mỗi tệp.</p>
+        {(needsEvidence || files.length > 0 || filesError) && <TaskFiles files={files} error={filesError} canDelete={(f) => f.uploaded_by === userId} onChanged={onChanged} />}
         <Field label="Kết quả công việc" required>{(id) => <Textarea id={id} rows={3} value={result} onChange={(e) => setResult(e.target.value)} />}</Field>
         <div className="flex justify-end">
           <Button icon={<Send className="size-4" />} disabled={api.busy || uploading} onClick={submit}>Gửi xác nhận hoàn thành</Button>

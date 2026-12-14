@@ -113,14 +113,27 @@ impl EventUseCases {
         if detail.task.status != TaskStatus::InProgress {
             return Err(EventError::Conflict);
         }
-        let report_id = input.report_id.ok_or_else(|| EventError::Validation("Còn thiếu: Báo cáo kết quả kèm minh chứng (report_id)".into()))?;
-        // Báo cáo phải của chính công việc này và do chính người gửi tạo
-        if self.repository.task_report_author(id, report_id).await? != Some(p.user_id) {
-            return Err(EventError::Validation("Báo cáo kết quả không thuộc công việc này".into()));
+        let needs_evidence = detail.task.requires_evidence;
+        if needs_evidence && input.report_id.is_none() {
+            return Err(EventError::Validation("Còn thiếu: Báo cáo kết quả kèm minh chứng (report_id)".into()));
         }
-        // Fail-closed: không hỏi được File Service ⇒ 503, không gửi (PM Q-T304-2)
-        let evidence = self.evidence.evidence_count(report_id).await?;
+        // Báo cáo phải của chính công việc này và do chính người gửi tạo
+        if let Some(report_id) = input.report_id {
+            if self.repository.task_report_author(id, report_id).await? != Some(p.user_id) {
+                return Err(EventError::Validation("Báo cáo kết quả không thuộc công việc này".into()));
+            }
+        }
+        // Fail-closed: không hỏi được File Service ⇒ 503, không gửi (PM Q-T304-2). Việc không cần minh chứng thì không hỏi.
+        let evidence = match input.report_id {
+            Some(report_id) if needs_evidence => Some(self.evidence.evidence_count(report_id).await?),
+            _ => None,
+        };
         let result = validate_submission(&input.result, evidence)?;
+        // Không cần minh chứng thì có thể chưa có báo cáo nháp ⇒ tạo để kết quả vẫn nằm trong báo cáo
+        let report_id = match input.report_id {
+            Some(report_id) => report_id,
+            None => self.repository.create_task_report(id, p.user_id, Some(result.clone())).await?.report_id,
+        };
         let (manager, task_title, event_name, event_id, actor) = (detail.event_manager_id, detail.task.title.clone(), detail.event_name.clone(), detail.task.event_id, p.user_id);
         let announce = move |_: &EventTask| {
             if manager == actor {

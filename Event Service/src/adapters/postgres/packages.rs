@@ -24,6 +24,7 @@ fn task_row_of(r: &PgRow) -> PackageTask {
     PackageTask {
         id: Some(r.get("id")),
         line_no: r.get("line_no"),
+        item_line_no: r.get("item_line_no"),
         phase_name: r.get("phase_name"),
         title: r.get("title"),
         description: r.get("description"),
@@ -105,8 +106,8 @@ impl PgEventRepository {
                 .execute(&mut *tx).await.map_err(db_error)?;
         }
         for (n, task) in i.tasks.iter().enumerate() {
-            sqlx::query("INSERT INTO event_package_tasks(package_id,line_no,phase_name,title,description,start_offset_days,due_offset_days,priority,estimated_hours,deliverable,planned_resources) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)")
-                .bind(id).bind(n as i32 + 1).bind(&task.phase_name).bind(&task.title).bind(&task.description).bind(task.start_offset_days).bind(task.due_offset_days).bind(&task.priority).bind(task.estimated_hours).bind(&task.deliverable).bind(Json(&task.planned_resources))
+            sqlx::query("INSERT INTO event_package_tasks(package_id,line_no,phase_name,title,description,start_offset_days,due_offset_days,priority,estimated_hours,deliverable,planned_resources,item_line_no) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)")
+                .bind(id).bind(n as i32 + 1).bind(&task.phase_name).bind(&task.title).bind(&task.description).bind(task.start_offset_days).bind(task.due_offset_days).bind(&task.priority).bind(task.estimated_hours).bind(&task.deliverable).bind(Json(&task.planned_resources)).bind(task.item_line_no)
                 .execute(&mut *tx).await.map_err(db_error)?;
         }
         tx.commit().await.map_err(db_error)?;

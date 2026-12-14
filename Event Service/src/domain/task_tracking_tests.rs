@@ -19,7 +19,7 @@ fn task(phase: Option<Uuid>, status: TaskStatus, progress: i16, overdue: bool) -
         created_by: Uuid::nil(),
         created_at: now,
         updated_at: now,
-        phase_id: phase, phase_name: None, phase_order: None, checklist_total: 0, checklist_done: 0,
+        phase_id: phase, phase_name: None, phase_order: None, checklist_total: 0, comment_count: 0, checklist_done: 0,
         planned_start_at: None,
         planned_resources: vec![],
         estimated_hours: None,
@@ -27,6 +27,8 @@ fn task(phase: Option<Uuid>, status: TaskStatus, progress: i16, overdue: bool) -
         plan_note: None,
         predecessor_ids: vec![],
         lead_id: None,
+        quotation_item_id: None,
+        requires_evidence: true,
         is_overdue: overdue,
         display_status: String::new(),
     }

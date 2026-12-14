@@ -1,0 +1,207 @@
+# Hạng mục công ty cung cấp (báo giá / hồ sơ) → công việc phải làm để cung cấp được hạng mục đó. Dùng khi lập kế hoạch.
+# "> khóa | khóa": hạng mục có cụm từ này (so theo từ, không phân biệt hoa thường). "a + b": có cả hai. "^a": tên bắt đầu bằng a. "@hiện trường": hạng mục thuộc mục vận hành hiện trường. "*": mọi hạng mục. Luật đứng trước được xét trước.
+# Mỗi dòng sau là một công việc:
+#   tên ; ngày bắt đầu ; ngày kết thúc (so với ngày tổ chức: âm = trước, 0 = trong giờ sự kiện, dương = sau) ; ưu tiên ; số giờ ; nguồn lực ; kết quả bàn giao
+#   {x} = tên hạng mục đặt giữa câu (chữ đầu viết thường), {X} = nguyên tên. Nguồn lực: v = nhà cung cấp / đồ thuê theo báo giá, p = nhân sự của công ty.
+
+# ---- Tên đã là một công việc (hồ sơ lập theo danh mục cũ): giữ nguyên, chỉ xếp lịch
+> khảo sát nhu cầu | kế hoạch tổng thể | tiến độ chuẩn bị | dự toán ngân sách | dự phòng rủi ro | chất lượng thực đơn | khảo sát thực tế
+{X} ; -30 ; -20 ; medium ; 6 ; p ; {X}
+> giám sát chất lượng | an toàn kỹ thuật
+{X} ; -2 ; -1 ; high ; 8 ; p ; Biên bản kiểm tra
+> nghiệm thu | báo cáo tổng kết
+{X} ; 1 ; 3 ; medium ; 6 ; p ; Biên bản nghiệm thu
+> xử lý sự cố | phân luồng | đón tiếp check in khách mời | trao quà tặng | ^phục vụ tiệc | giám sát tiến độ từng phút
+{X} ; 0 ; 0 ; high ; 4 ; p ; -
+
+# ---- Phần chưa chọn hạng mục cụ thể (báo giá chỉ có 1 dòng mang tên phần)
+> ^vận hành hiện trường
+Thống nhất nội dung vận hành hiện trường với khách ; -7 ; -3 ; high ; 3 ; p ; Nội dung đã thống nhất
+Vận hành hiện trường theo kịch bản ; 0 ; 0 ; high ; 6 ; p ; -
+> ^lên ý tưởng và kế hoạch | ^tìm kiếm và đặt chỗ | ^sản xuất và thi công | ^cung cấp nhân sự | ^truyền thông và quay chụp | ^mảng
+Thống nhất các hạng mục cần có: {x} ; -21 ; -16 ; high ; 3 ; p ; Danh sách hạng mục đã thống nhất
+Triển khai: {x} ; -16 ; -1 ; medium ; 16 ; v ; Biên bản bàn giao
+
+# ---- Dẫn chương trình, nội dung
+> ^đạo diễn | ^điều phối viên | ^điều phối sự kiện | ^kỹ thuật viên
+Phân công {x} ; -20 ; -14 ; high ; 2 ; v ; Bảng phân công
+Họp giao việc với {x} ; -5 ; -2 ; medium ; 2 ; p ; Biên bản họp
+Làm việc tại sự kiện: {x} ; 0 ; 0 ; high ; 5 ; v ; -
+> ^mc | ^dẫn chương trình
+Chọn và ký hợp đồng {x} ; -18 ; -12 ; medium ; 3 ; v ; Hợp đồng MC
+Duyệt lời dẫn với {x} ; -5 ; -2 ; medium ; 3 ; p ; Lời dẫn đã duyệt
+> chạy khớp
+Hẹn lịch khớp chương trình với MC, diễn giả, nghệ sĩ ; -5 ; -3 ; medium ; 1 ; p ; Lịch khớp chương trình
+Chạy khớp chương trình với MC, diễn giả, nghệ sĩ ; -1 ; -1 ; high ; 3 ; p ; Kịch bản đã chỉnh sau khi khớp
+> kịch bản | timeline | lời dẫn | bài phát biểu
+Soạn {x} ; -18 ; -10 ; medium ; 10 ; p ; Bản thảo
+Gửi khách duyệt, chốt {x} ; -10 ; -5 ; high ; 3 ; p ; Bản khách đã duyệt
+> sơ đồ mặt bằng
+Đo đạc, vẽ sơ đồ mặt bằng ; -20 ; -14 ; medium ; 5 ; p ; Bản vẽ mặt bằng
+Chốt sơ đồ mặt bằng với khách và địa điểm ; -14 ; -10 ; medium ; 2 ; p ; Sơ đồ đã duyệt
+
+# ---- Thủ tục
+> giấy phép | pccc | thủ tục | bảo hiểm
+Chuẩn bị giấy tờ: {x} ; -25 ; -18 ; high ; 5 ; p ; Bộ giấy tờ đầy đủ
+Nộp và nhận kết quả: {x} ; -18 ; -7 ; high ; 4 ; p ; Giấy tờ đã được cấp
+
+# ---- Khách mời
+> danh sách khách mời
+Tổng hợp danh sách khách mời ; -25 ; -18 ; medium ; 5 ; p ; Danh sách khách mời
+Cập nhật, chốt danh sách khách tham dự ; -8 ; -3 ; high ; 3 ; p ; Danh sách đã chốt
+> gửi thư mời | rsvp
+Soạn và gửi thư mời ; -20 ; -14 ; medium ; 6 ; p ; Thư mời đã gửi
+Gọi xác nhận, tổng hợp khách tham dự ; -10 ; -3 ; medium ; 8 ; p ; Danh sách khách xác nhận
+> vé máy bay | vé tàu | đặt vé
+Chốt danh sách khách cần đặt vé ; -25 ; -20 ; medium ; 2 ; p ; Danh sách đặt vé
+Đặt vé, gửi thông tin cho khách ; -20 ; -14 ; medium ; 4 ; v ; Vé đã xuất
+> lưu trú | đặt phòng khách sạn
+Chốt danh sách phòng lưu trú ; -25 ; -18 ; medium ; 2 ; p ; Danh sách phòng
+Đặt phòng, gửi xác nhận cho khách ; -18 ; -10 ; medium ; 4 ; v ; Xác nhận đặt phòng
+> đưa đón
+Chốt lịch trình, số lượng xe đưa đón ; -10 ; -5 ; medium ; 3 ; v ; Lịch trình xe
+Điều phối xe đưa đón khách ; 0 ; 0 ; medium ; 4 ; p ; -
+
+# ---- Truyền thông, quay chụp
+> đường truyền
+Khảo sát và đặt thiết bị đường truyền ; -10 ; -5 ; medium ; 3 ; v ; Xác nhận của nhà cung cấp
+Lắp đặt, đo tốc độ đường truyền ; -1 ; -1 ; high ; 3 ; p ; Kết quả đo đường truyền
+> video tổng kết
+Thống nhất ý tưởng video tổng kết ; -7 ; -3 ; medium ; 2 ; p ; Dàn ý video
+Dựng video tổng kết ; 1 ; 4 ; medium ; 12 ; v ; Bản dựng
+Gửi khách duyệt, bàn giao video tổng kết ; 5 ; 7 ; medium ; 2 ; p ; Video hoàn chỉnh
+> ảnh lấy ngay
+Chuẩn bị máy in, khung ảnh ; -3 ; -1 ; medium ; 2 ; v ; Thiết bị đã sẵn sàng
+Chỉnh sửa, trả ảnh cho khách tại chỗ ; 0 ; 0 ; medium ; 4 ; p ; -
+> chụp ảnh + livestream | quay phim + livestream
+Chốt ê-kíp, danh sách cảnh, kênh phát: {x} ; -10 ; -4 ; medium ; 4 ; v ; Danh sách cảnh cần ghi
+Chạy thử livestream tại địa điểm ; -1 ; -1 ; high ; 2 ; v ; Biên bản chạy thử
+Ghi hình, phát trực tiếp tại sự kiện ; 0 ; 0 ; high ; 6 ; v ; -
+Chọn lọc, bàn giao tư liệu: {x} ; 1 ; 3 ; medium ; 6 ; p ; Ảnh, video đã bàn giao
+> chụp ảnh | quay phim | flycam | quay video
+Chốt ê-kíp và danh sách cảnh: {x} ; -10 ; -4 ; medium ; 3 ; v ; Danh sách cảnh cần ghi
+Ghi hình tại sự kiện: {x} ; 0 ; 0 ; high ; 6 ; v ; -
+Chọn lọc, bàn giao tư liệu: {x} ; 1 ; 3 ; medium ; 6 ; p ; Ảnh, video đã bàn giao
+> livestream
+Chuẩn bị kênh phát, kịch bản góc máy livestream ; -7 ; -3 ; medium ; 4 ; p ; Kênh phát đã sẵn sàng
+Chạy thử livestream tại địa điểm ; -1 ; -1 ; high ; 2 ; v ; Biên bản chạy thử
+Trực livestream trong sự kiện ; 0 ; 0 ; high ; 5 ; v ; Đường dẫn bản phát lại
+> báo chí | press kit
+Lập danh sách, mời báo chí ; -20 ; -10 ; medium ; 6 ; p ; Danh sách báo chí xác nhận
+Chuẩn bị thông cáo, tài liệu cho báo chí ; -10 ; -4 ; medium ; 6 ; p ; Bộ tài liệu báo chí
+Theo dõi, tổng hợp bài đăng của báo chí ; 1 ; 5 ; low ; 3 ; p ; Danh sách bài đã đăng
+> bài pr
+Viết bài PR, gửi khách duyệt ; -16 ; -10 ; medium ; 6 ; p ; Bài đã duyệt
+Đăng và theo dõi bài PR ; -9 ; -2 ; medium ; 3 ; v ; Đường dẫn bài đăng
+> quảng cáo | quảng bá
+Thiết kế nội dung, hình ảnh quảng bá ; -22 ; -16 ; medium ; 10 ; p ; Bộ nội dung đã duyệt
+Đăng, theo dõi và tối ưu quảng bá ; -15 ; -1 ; medium ; 10 ; v ; Báo cáo kết quả quảng bá
+
+# ---- Nghệ sĩ, diễn giả, phiên dịch
+> cabin
+Đặt thuê {x} ; -14 ; -8 ; medium ; 2 ; v ; Xác nhận của nhà cung cấp
+Lắp đặt, thử {x} ; -1 ; -1 ; high ; 3 ; v ; Biên bản kiểm tra
+> phiên dịch
+Chọn và xác nhận {x} ; -16 ; -10 ; medium ; 3 ; v ; Hợp đồng phiên dịch
+Gửi tài liệu, thuật ngữ cho {x} ; -7 ; -3 ; medium ; 2 ; p ; Tài liệu đã gửi
+> diễn giả | khách mời đặc biệt | kol | koc | influencer
+Mời và xác nhận {x} ; -28 ; -18 ; high ; 5 ; v ; Xác nhận tham dự
+Chốt nội dung, lịch trình với {x} ; -12 ; -5 ; medium ; 4 ; p ; Nội dung, lịch trình đã chốt
+Đón tiếp {x} ; 0 ; 0 ; medium ; 2 ; p ; -
+> ca sĩ | ban nhạc | nhóm nhảy | nhóm múa | vũ đoàn | ^dj | múa lân | lân sư rồng | tiết mục | nghệ sĩ
+Chọn và ký hợp đồng {x} ; -22 ; -14 ; high ; 5 ; v ; Hợp đồng biểu diễn
+Chốt tiết mục, yêu cầu kỹ thuật với {x} ; -10 ; -5 ; medium ; 3 ; p ; Danh sách tiết mục
+Đón và điều phối {x} ; 0 ; 0 ; medium ; 3 ; p ; -
+
+# ---- Điều hành, tổng duyệt
+> tổng duyệt
+Lên lịch, thông báo tổng duyệt ; -6 ; -3 ; medium ; 1 ; p ; Lịch tổng duyệt
+Tổng duyệt toàn chương trình ; -1 ; -1 ; high ; 4 ; p ; Biên bản tổng duyệt
+> show calling | điều hành chương trình
+Lập bảng điều hành chi tiết từng phút ; -6 ; -2 ; high ; 5 ; p ; Bảng điều hành
+Điều hành chương trình tại sự kiện ; 0 ; 0 ; high ; 5 ; p ; -
+> giao thông | bãi đỗ xe
+Thống nhất chỗ đỗ xe với địa điểm ; -8 ; -3 ; medium ; 2 ; p ; Sơ đồ chỗ đỗ xe
+Hướng dẫn xe ra vào tại sự kiện ; 0 ; 0 ; medium ; 4 ; v ; -
+> quản lý dự án
+Theo dõi tiến độ, họp định kỳ với khách ; -30 ; -1 ; medium ; 12 ; p ; Biên bản họp
+
+# ---- Vận chuyển, tháo dỡ
+> vận chuyển + tháo dỡ | lắp đặt + tháo dỡ | lắp dựng + tháo dỡ | thi công + tháo dỡ
+Lập kế hoạch vận chuyển, lắp đặt, tháo dỡ ; -6 ; -3 ; medium ; 3 ; p ; Lịch vận chuyển, lắp đặt
+Vận chuyển và lắp đặt tại địa điểm ; -1 ; -1 ; high ; 8 ; v ; Biên bản bàn giao lắp đặt
+Tháo dỡ, hoàn trả mặt bằng ; 1 ; 1 ; medium ; 6 ; v ; Biên bản hoàn trả mặt bằng
+> tháo dỡ
+Chốt giờ tháo dỡ với địa điểm ; -5 ; -2 ; medium ; 1 ; p ; Lịch tháo dỡ
+Tháo dỡ, hoàn trả mặt bằng ; 1 ; 1 ; medium ; 6 ; v ; Biên bản hoàn trả mặt bằng
+> vận chuyển
+Lập kế hoạch vận chuyển, lắp đặt ; -6 ; -3 ; medium ; 3 ; p ; Lịch vận chuyển, lắp đặt
+Vận chuyển và lắp đặt tại địa điểm ; -1 ; -1 ; high ; 8 ; v ; Biên bản bàn giao lắp đặt
+
+# ---- Nhân sự
+> lễ tân | pg | đội ngũ check in | phục vụ tiệc | nhân viên | nhân sự | runner | bảo vệ | an ninh | y tế | ^vệ sinh | hậu cần | quản trò | hướng dẫn viên
+Bố trí, phân ca: {x} ; -10 ; -4 ; medium ; 2 ; v ; Bảng phân ca
+Hướng dẫn công việc, trang phục: {x} ; -2 ; -1 ; medium ; 2 ; p ; Danh sách đã hướng dẫn
+Làm việc tại sự kiện: {x} ; 0 ; 0 ; high ; 5 ; v ; -
+
+# ---- Thiết kế, ấn phẩm
+> key visual | bộ nhận diện | phối cảnh | bản vẽ
+Thực hiện {x} ; -24 ; -16 ; medium ; 16 ; p ; Bản thiết kế
+Gửi khách duyệt {x} ; -16 ; -13 ; medium ; 2 ; p ; Bản khách đã duyệt
+> mapping | video reveal
+Dựng nội dung {x} ; -25 ; -10 ; medium ; 24 ; v ; Nội dung khách đã duyệt
+Lắp đặt, chạy thử {x} ; -1 ; -1 ; high ; 5 ; v ; Biên bản chạy thử
+Vận hành {x} ; 0 ; 0 ; high ; 2 ; v ; -
+
+# ---- Hiệu ứng, kỹ thuật, đồ thuê
+> ^hiệu ứng | pháo | khói lạnh | kim tuyến
+Đặt {x}, kiểm tra quy định an toàn của địa điểm ; -12 ; -6 ; medium ; 3 ; v ; Xác nhận của nhà cung cấp và địa điểm
+Lắp đặt, thử {x} ; -1 ; -1 ; high ; 2 ; v ; Biên bản kiểm tra an toàn
+Vận hành {x} theo kịch bản ; 0 ; 0 ; medium ; 2 ; v ; -
+> âm thanh | ánh sáng | loa | mixer | micro | đèn | led | máy chiếu | màn chiếu | xử lý hình ảnh | máy phát điện | hệ thống điện | chiếu sáng
+Đặt thuê {x} ; -14 ; -8 ; medium ; 3 ; v ; Xác nhận của nhà cung cấp
+Lắp đặt, chạy thử {x} ; -1 ; -1 ; high ; 5 ; v ; Biên bản kiểm tra kỹ thuật
+Trực kỹ thuật {x} ; 0 ; 0 ; high ; 4 ; v ; -
+> bàn ghế | nhà bạt | dù che | quạt | điều hòa
+Đặt thuê {x} ; -12 ; -6 ; medium ; 2 ; v ; Xác nhận của nhà cung cấp
+Nhận và bố trí {x} ; -1 ; -1 ; medium ; 4 ; v ; Ảnh đã bố trí
+
+# ---- Dàn dựng, trang trí
+> sân khấu | backdrop | cổng chào | cổng hoa | hoa tươi | khu vực check in | check in | phông | photobooth | gian hàng | booth | tiểu cảnh | trang trí | bục
+Chốt thiết kế, đặt thi công {x} ; -13 ; -7 ; medium ; 4 ; v ; Bản vẽ và hợp đồng thi công
+Thi công, lắp đặt {x} ; -1 ; -1 ; high ; 8 ; v ; Biên bản nghiệm thu lắp đặt
+> ấn phẩm | thiệp | thư mời | standee | banner | băng rôn | hashtag | thẻ đeo | in ấn | in tài liệu | biển chỉ dẫn
+Thiết kế, gửi khách duyệt {x} ; -18 ; -12 ; medium ; 8 ; p ; Mẫu đã duyệt
+In và nhận {x} ; -12 ; -4 ; medium ; 4 ; v ; Ấn phẩm đủ số lượng
+> concept | chủ đề | thông điệp | câu chuyện
+Xây dựng {x} ; -35 ; -27 ; high ; 12 ; p ; Bản đề xuất
+Trình khách duyệt {x} ; -27 ; -24 ; high ; 2 ; p ; Bản khách đã duyệt
+
+# ---- Vật phẩm
+> cắt băng | nghi thức | nghi lễ
+Chuẩn bị {x} ; -7 ; -2 ; medium ; 2 ; v ; Vật phẩm đủ số lượng
+Điều phối nghi thức tại buổi lễ ; 0 ; 0 ; high ; 1 ; p ; -
+> quà | cúp | huy chương | giải thưởng
+Chốt mẫu, số lượng và đặt {x} ; -20 ; -12 ; medium ; 3 ; v ; Mẫu khách đã duyệt
+Nhận hàng, đóng gói {x} ; -6 ; -2 ; medium ; 4 ; p ; Biên bản kiểm đếm
+Trao {x} ; 0 ; 0 ; medium ; 2 ; p ; -
+> đồng phục | dụng cụ
+Chốt mẫu, số lượng và đặt {x} ; -18 ; -10 ; medium ; 3 ; v ; Mẫu khách đã duyệt
+Nhận hàng, kiểm đếm {x} ; -5 ; -2 ; medium ; 3 ; p ; Biên bản kiểm đếm
+
+# ---- Địa điểm, ẩm thực
+> địa điểm | hội trường | ballroom | phòng hội nghị | phòng họp | sảnh | mặt bằng | bãi biển | khu team building
+Khảo sát và chốt địa điểm ; -35 ; -26 ; high ; 6 ; p ; Biên bản khảo sát
+Ký hợp đồng thuê, đặt cọc địa điểm ; -26 ; -21 ; high ; 4 ; v ; Hợp đồng thuê địa điểm
+Nhận bàn giao địa điểm ; -1 ; -1 ; high ; 2 ; p ; Biên bản bàn giao
+> teabreak | tea break | coffee break | finger food | buffet | tiệc | set menu | gala | đồ uống | nước uống | cocktail | suất ăn
+Chốt thực đơn, số suất {x} ; -14 ; -5 ; medium ; 3 ; v ; Thực đơn, số suất đã chốt
+Giám sát phục vụ {x} ; 0 ; 0 ; medium ; 3 ; p ; -
+
+# ---- Không khớp luật nào
+> @hiện trường
+Chuẩn bị nhân sự, vật dụng cho {x} ; -5 ; -2 ; medium ; 2 ; p ; Bảng phân công
+Thực hiện tại sự kiện: {x} ; 0 ; 0 ; high ; 4 ; v ; -
+> *
+Chốt yêu cầu và đặt {x} ; -14 ; -7 ; medium ; 3 ; v ; Xác nhận của nhà cung cấp
+Kiểm tra {x} trước giờ tổ chức ; -1 ; -1 ; medium ; 2 ; p ; Biên bản kiểm tra

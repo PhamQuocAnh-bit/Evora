@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router'
 import { ChevronDown, Flag, MessageSquare, MoreHorizontal, Paperclip, Pencil, Plus, Trash2, UserPlus } from 'lucide-react'
 import { Badge, StatusBadge } from '../../../components/ui/Badge'
 import { Button, IconButton } from '../../../components/ui/Button'
@@ -27,7 +28,7 @@ const FILTER: Record<Filter, (t: EventTask) => boolean> = {
   overdue: isOverdue,
 }
 
-export function TasksTab({ event, canManage, initialTask, isOwner = false, onOpenPlan, showStaff = false }: { event: EventRecord; canManage: boolean; initialTask?: string; isOwner?: boolean; onOpenPlan?: () => void; showStaff?: boolean }) {
+export function TasksTab({ event, canManage, initialTask, isOwner = false, onOpenPlan, showStaff = false, canReview = false }: { event: EventRecord; canManage: boolean; initialTask?: string; isOwner?: boolean; onOpenPlan?: () => void; showStaff?: boolean; canReview?: boolean }) {
   const { data, commit, apiMode } = useStore()
   const toast = useToast()
   const [filter, setFilter] = useState<Filter>('all')
@@ -35,6 +36,9 @@ export function TasksTab({ event, canManage, initialTask, isOwner = false, onOpe
   const [form, setForm] = useState<{ task?: EventTask; assignOnly?: boolean } | null>(null)
   const [deleting, setDeleting] = useState<EventTask | null>(null)
   const [openTask, setOpenTask] = useState<string | null>(initialTask ?? null)
+  // Bấm thông báo khi đang mở sẵn sự kiện này: mở đúng công việc
+  const location = useLocation()
+  useEffect(() => { if (initialTask) setOpenTask(initialTask) }, [initialTask, location.key])
 
   const tasks = data.tasks.filter((task) => task.event_id === event.id)
   // 06/12/2026: chế độ API nhóm theo giai đoạn kế hoạch (= các mục trong chi tiết báo giá), đúng thứ tự giai đoạn
@@ -104,6 +108,7 @@ export function TasksTab({ event, canManage, initialTask, isOwner = false, onOpe
                     const lead = task.lead_id ?? task.assignee_ids[0]
                     const others = task.assignee_ids.filter((id) => id !== lead)
                     const sub = task.checklist_total ?? 0
+                    const comments = task.comment_count ?? task.comments.length
                     return (
                       <tr key={task.id} onClick={() => setOpenTask(task.id)} {...rowKeyProps(() => setOpenTask(task.id))} className="cursor-pointer transition hover:bg-slate-50">
                         <td className="py-3 pl-5 pr-2 align-top text-xs font-medium tabular-nums text-slate-500">{groupIndex + 1}.{all.indexOf(task) + 1}</td>
@@ -112,10 +117,11 @@ export function TasksTab({ event, canManage, initialTask, isOwner = false, onOpe
                             <span className={cn('size-2 shrink-0 rounded-full', task.priority === 'HIGH' ? 'bg-red-500' : task.priority === 'MEDIUM' ? 'bg-amber-500' : 'bg-slate-300')} title={`Ưu tiên ${PRIORITY[task.priority].label}`} />
                             {task.flagged && <Flag className="size-3.5 shrink-0 fill-red-500 text-red-500" />}{task.title}
                           </span>
-                          {(!!task.evidences.length || !!task.comments.length) && (
+                          {apiMode && showStaff && <span className="block pl-3.5 text-xs text-slate-500">{task.requires_evidence ? 'Cần minh chứng' : 'Không cần minh chứng'}</span>}
+                          {(!!task.evidences.length || comments > 0) && (
                             <span className="mt-0.5 flex items-center gap-3 pl-3.5 text-xs text-slate-500">
                               {!!task.evidences.length && <span className="inline-flex items-center gap-1"><Paperclip className="size-3" />{task.evidences.length}</span>}
-                              {!!task.comments.length && <span className="inline-flex items-center gap-1"><MessageSquare className="size-3" />{task.comments.length}</span>}
+                              {comments > 0 && <span className="inline-flex items-center gap-1"><MessageSquare className="size-3" />{comments} góp ý của khách</span>}
                             </span>
                           )}
                         </td>
@@ -134,7 +140,8 @@ export function TasksTab({ event, canManage, initialTask, isOwner = false, onOpe
                         <td data-label="Tiến độ" className="px-3 py-3 align-top"><div className="w-24"><Progress value={task.progress} size="sm" showLabel tone={task.status === 'DONE' ? 'green' : task.status === 'ISSUE' ? 'red' : 'indigo'} /></div></td>
                         <td data-label="Trạng thái" className="px-3 py-3 align-top">
                           <div><StatusBadge map={TASK_STATUS} value={task.status} />
-                          <span className={cn('mt-1 block text-xs', sub && task.checklist_done === sub ? 'text-emerald-700' : 'text-slate-500')}>{sub ? `${task.checklist_done ?? 0}/${sub} việc con xong` : 'Chưa có việc con'}</span></div>
+                          <span className={cn('mt-1 block text-xs', sub && task.checklist_done === sub ? 'text-emerald-700' : 'text-slate-500')}>{sub ? `${task.checklist_done ?? 0}/${sub} việc con xong` : 'Chưa có việc con'}</span>
+                          {apiMode && canReview && task.status === 'REVIEW' && <Button size="sm" className="mt-1.5" onClick={(e) => { e.stopPropagation(); setOpenTask(task.id) }}>Đánh giá</Button>}</div>
                         </td>
                         {editable && (
                           <td className="pr-4 align-top" onClick={(e) => e.stopPropagation()}>

@@ -181,6 +181,8 @@ export interface ApiTask {
   progress_percent: number
   status: string
   is_customer_visible: boolean
+  /** Phải có tệp minh chứng mới hoàn thành được (máy chủ cũ không trả = cần) */
+  requires_evidence?: boolean
   assignee_ids: string[]
   created_at: string
   updated_at: string
@@ -220,8 +222,13 @@ export interface ApiCatalogItem {
 }
 export interface ApiEventReview { id: string; event_id: string; customer_user_id: string; rating: number; comment: string | null; created_at: string }
 export interface ApiCustomerPage { items: ApiCustomer[]; total: number; active: number; locked: number }
-export type ApiRequestListItem = ApiRequest & { quoted_amount: number | null }
-export interface ApiRequestPage { items: ApiRequestListItem[]; total: number }
+/** Sự kiện đã tạo từ hồ sơ – phần hiện trên danh sách */
+export interface ApiLifecycleEvent {
+  id: string; event_code: string; name: string; status: string; staffing_completed_at: string | null; event_manager_id: string
+  start_time: string | null; location: string | null; guest_count: number | null; progress: number
+}
+export type ApiRequestListItem = ApiRequest & { quoted_amount: number | null; stage: string; event: ApiLifecycleEvent | null }
+export interface ApiRequestPage { items: ApiRequestListItem[]; total: number; stages?: Record<string, number> }
 export interface ApiStatusHistory { id: string; old_status: string | null; new_status: string; actor_id: string | null; note: string | null; created_at: string }
 export interface ApiNotification { id: string; title: string; body: string | null; link: string | null; read: boolean; created_at: string }
 export interface ApiHold { request_id: string; user_id: string; until: string; extensions: number }
@@ -239,6 +246,8 @@ export interface ApiPlanTask extends ApiTask {
   phase_id: string | null; phase_name?: string | null; phase_order?: number | null; planned_start_at: string | null; planned_resources: ApiPlannedResource[]
   /** Thời lượng ước tính (giờ), kết quả bàn giao, ghi chú, công việc tiền nhiệm, người phụ trách chính */
   estimated_hours?: number | null; deliverable?: string | null; plan_note?: string | null; predecessor_ids?: string[]; lead_id?: string | null
+  /** Hạng mục báo giá mà công việc thực hiện (null = việc nội bộ) */
+  quotation_item_id?: string | null
 }
 /** Team dự án: thành viên + vai trò / bộ phận tham gia */
 export interface ApiTeamMember { user_id: string; project_role: string | null; joined_at: string }
@@ -248,7 +257,7 @@ export interface ApiPlanSuggestion {
   phases: { name: string; planned_start_at: string; planned_end_at: string; objective: string | null }[]
   tasks: {
     title: string; description: string | null; phase_index: number; planned_start_at: string; due_date: string; priority: 'low' | 'medium' | 'high'
-    planned_resources: ApiPlannedResource[]; deliverable: string | null; source: 'quotation' | 'template' | 'package' | 'dossier'
+    planned_resources: ApiPlannedResource[]; deliverable: string | null; source: 'quotation' | 'template' | 'package' | 'dossier'; quotation_item_id: string | null; estimated_hours: number | null
   }[]
   milestones: { title: string; due_at: string }[]
 }
@@ -257,7 +266,9 @@ export interface ApiEventPlan {
   submitted_by: string | null; submitted_at: string | null; reviewed_by: string | null; reviewed_at: string | null; review_note: string | null
   created_at: string; updated_at: string
 }
-export interface ApiPlanView { plan: ApiEventPlan | null; team: ApiTeamMember[]; phases: ApiPlanPhase[]; tasks: ApiPlanTask[]; editable: boolean }
+export interface ApiPlanView { plan: ApiEventPlan | null; team: ApiTeamMember[]; phases: ApiPlanPhase[]; tasks: ApiPlanTask[]; editable: boolean
+  /** Báo giá đã chốt – căn cứ lập kế hoạch */
+  quotation: { id: string; version: number; items: ApiQuotationItem[] } }
 
 // ---- FR-30 báo cáo tổng quan (T-701)
 export interface ApiStatusCount { status: string; count: number }

@@ -1,67 +1,38 @@
 import { useState } from 'react'
-import { BellRing, CalendarClock, Check, RotateCcw, UserRoundCog } from 'lucide-react'
+import { BellRing, CalendarClock, UserRoundCog } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
-import { Alert } from '../../components/ui/Card'
 import { Field, Input, Select, Textarea } from '../../components/ui/Form'
 import { eventApi } from '../../data/api/endpoints'
-import type { ApiFileView, ApiTaskDetail, ApiTaskUpdate } from '../../data/api/tasks'
+import type { ApiTaskDetail } from '../../data/api/tasks'
 import { useApi } from '../../data/api/useApi'
 import { userName } from '../../data/selectors'
 import { useStore } from '../../data/store'
-import { TaskFiles } from './TaskFiles'
 import { canBeAssigned } from '../../constants/roles'
 
-type Panel = null | 'revision' | 'remind' | 'due' | 'reassign'
+type Panel = null | 'remind' | 'due' | 'reassign'
 interface Props {
   detail: ApiTaskDetail
-  submitted: ApiTaskUpdate | null
-  files: ApiFileView[]
-  filesError: string | null
   onChanged: () => void
 }
 
-/** UC-12 (chế độ API): QLSK phụ trách / Quản lý – xác nhận, yêu cầu bổ sung, nhắc nhở, gia hạn, phân công lại */
-export function TaskManagerPanel({ detail, submitted, files, filesError, onChanged }: Props) {
+/** UC-12 (chế độ API): QLSK phụ trách / Quản lý – nhắc nhở, gia hạn, phân công lại */
+export function TaskManagerPanel({ detail, onChanged }: Props) {
   const { data } = useStore()
   const api = useApi()
   const [panel, setPanel] = useState<Panel>(null)
   const [text, setText] = useState('')
-  const [items, setItems] = useState('')
   const [due, setDue] = useState('')
   const [from, setFrom] = useState(detail.assignee_ids[0] ?? '')
   const [to, setTo] = useState('')
 
-  const open = (p: Panel) => { setPanel(panel === p ? null : p); setText(''); setItems('') }
+  const open = (p: Panel) => { setPanel(panel === p ? null : p); setText('') }
   const done = (ok: boolean) => { if (ok) { setPanel(null); onChanged() } }
   // Phân công lại: chỉ Nhân viên thực hiện (event_staff) đang hoạt động; máy chủ kiểm lại qua danh bạ Identity (fail-closed)
   const staff = data.users.filter((u) => canBeAssigned(u) && !detail.assignee_ids.includes(u.id))
-  const pending = detail.status === 'pending_review'
   const workable = ['assigned', 'in_progress'].includes(detail.status)
-  const evidence = files.filter((f) => f.document_type === 'evidence').length
 
   return (
     <div className="space-y-4">
-      {pending && (
-        <section className="space-y-3 rounded-lg border border-amber-200 bg-amber-50/40 p-4">
-          <p className="text-sm font-semibold text-slate-900">Kết quả nhân viên gửi xác nhận</p>
-          <p className="whitespace-pre-line text-sm text-slate-700">{submitted?.result ?? 'Không đọc được kết quả.'}</p>
-          <TaskFiles files={files} error={filesError} />
-          {!filesError && !evidence && <Alert tone="red">Không còn tệp minh chứng – hãy yêu cầu nhân viên bổ sung.</Alert>}
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="secondary" icon={<RotateCcw className="size-4" />} onClick={() => open('revision')}>Yêu cầu bổ sung</Button>
-            <Button variant="success" icon={<Check className="size-4" />} disabled={api.busy || !!filesError || !evidence} title={filesError ? 'Chưa tải được minh chứng – không xác nhận khi chưa đủ thông tin' : undefined}
-              onClick={() => void api.run(() => eventApi.reviewTask(detail.id, { decision: 'approve' }), 'Đã xác nhận hoàn thành').then(done)}>Xác nhận hoàn thành</Button>
-          </div>
-          {panel === 'revision' && (
-            <div className="grid gap-3">
-              <Field label="Nội dung cần bổ sung / chỉnh sửa" required>{(id) => <Textarea id={id} rows={2} value={text} onChange={(e) => setText(e.target.value)} />}</Field>
-              <Field label="Các mục cần làm lại" hint="Mỗi dòng một mục (tùy chọn)">{(id) => <Textarea id={id} rows={2} value={items} onChange={(e) => setItems(e.target.value)} />}</Field>
-              <div className="flex justify-end"><Button size="sm" disabled={api.busy || !text.trim()} onClick={() => void api.run(() => eventApi.reviewTask(detail.id, { decision: 'request_revision', note: text.trim(), items: items.split('\n').map((i) => i.trim()).filter(Boolean) }), 'Đã gửi yêu cầu bổ sung').then(done)}>Gửi yêu cầu</Button></div>
-            </div>
-          )}
-        </section>
-      )}
-
       {workable && (
         <section className="space-y-3">
           <div className="flex flex-wrap gap-2">

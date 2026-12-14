@@ -11,6 +11,7 @@ import { packageApi, packageMatches, type ApiPackage } from '../../data/api/oper
 import { quotationGroups } from '../../data/selectors'
 import { useStore } from '../../data/store'
 import { money, num } from '../../utils/format'
+import { PackageTaskTable } from '../packages/PackageTaskTable'
 import { durationLabel } from '../packages/packageUtils'
 
 /**
@@ -146,7 +147,6 @@ function PackageQuoteModal({ pkg, onClose, footer }: { pkg: ApiPackage | null; o
   const items = pkg.items.map((i) => ({ ...i, category: i.category ?? undefined }))
   const groups = quotationGroups(items)
   const subtotal = groups.reduce((sum, g) => sum + g.total, 0)
-  const phases = [...new Set(pkg.tasks.map((t) => t.phase_name))]
   return (
     <Modal open onClose={onClose} size="xl" title={pkg.name}
       description={`${pkg.event_type} · ${pkg.guest_count} khách · ${durationLabel(pkg.duration_hours)}${pkg.description ? ` – ${pkg.description}` : ''}`}
@@ -179,11 +179,7 @@ function PackageQuoteModal({ pkg, onClose, footer }: { pkg: ApiPackage | null; o
         </dl>
         <div>
           <p className="mb-1.5 text-xs font-semibold text-slate-600 uppercase">Công việc đã có sẵn ({pkg.tasks.length})</p>
-          <ul className="space-y-1">
-            {phases.map((phase) => (
-              <li key={phase}><b className="text-slate-800">{phase}:</b> <span className="text-slate-600">{pkg.tasks.filter((t) => t.phase_name === phase).map((t) => t.title).join(' · ')}</span></li>
-            ))}
-          </ul>
+          <PackageTaskTable pkg={pkg} />
         </div>
       </div>
     </Modal>

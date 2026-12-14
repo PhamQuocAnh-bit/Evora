@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { AlertTriangle, X } from 'lucide-react'
 import { cn } from '../../utils/format'
@@ -115,10 +115,23 @@ interface ConfirmProps {
   confirmLabel?: string
   tone?: 'primary' | 'danger' | 'success'
   children?: ReactNode
+  /** Điều còn thiếu (vd. chưa nhập lý do): bấm xác nhận thì giữ hộp thoại và hiện dòng lỗi này */
+  blocked?: string | false
 }
 
-export function ConfirmDialog({ open, onClose, onConfirm, title, message, confirmLabel = 'Xác nhận', tone = 'primary', children }: ConfirmProps) {
+export function ConfirmDialog({ open, onClose, onConfirm, title, message, confirmLabel = 'Xác nhận', tone = 'primary', children, blocked }: ConfirmProps) {
   const { ref, titleId } = useOverlay(open, onClose)
+  const [tried, setTried] = useState(false)
+  useEffect(() => { if (!open) setTried(false) }, [open])
+  const submit = () => {
+    if (blocked) {
+      setTried(true)
+      ref.current?.querySelector<HTMLElement>('textarea,input,select')?.focus()
+      return
+    }
+    onConfirm()
+    onClose()
+  }
   if (!open) return null
   return createPortal(
     <div className="fixed inset-0 z-[60] flex outline-none items-center justify-center p-4" role="alertdialog" aria-modal="true" ref={ref} tabIndex={-1} aria-labelledby={titleId}>
@@ -132,11 +145,12 @@ export function ConfirmDialog({ open, onClose, onConfirm, title, message, confir
             <h2 id={titleId} className="text-base font-semibold text-slate-900">{title}</h2>
             <div className="mt-1.5 text-sm text-slate-600">{message}</div>
             {children && <div className="mt-4">{children}</div>}
+            {tried && blocked && <p role="alert" className="mt-1.5 text-xs text-red-600">{blocked}</p>}
           </div>
         </div>
         <div className="mt-6 flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>Hủy</Button>
-          <Button variant={tone} onClick={() => { onConfirm(); onClose() }}>{confirmLabel}</Button>
+          <Button variant={tone} onClick={submit}>{confirmLabel}</Button>
         </div>
       </div>
     </div>,

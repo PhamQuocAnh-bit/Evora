@@ -65,7 +65,8 @@ const body = (over = {}) => ({
     { item_name: 'MC', category: 'Nhân sự', unit: 'Người', quantity: 1, days: 1, unit_price: 5_000_000, unit_cost: 3_500_000, details: [] },
   ],
   tasks: [
-    { phase_name: 'Chuẩn bị', title: 'Chốt phòng', start_offset_days: -10, due_offset_days: -5, priority: 'high', planned_resources: [{ type: 'venue', name: 'Phòng', quantity: 1, unit: 'phòng' }] },
+    { item_line_no: 1, title: 'Chốt phòng', deliverable: 'Hợp đồng phòng', start_offset_days: -10, due_offset_days: -5, priority: 'high', planned_resources: [{ type: 'venue', name: 'Phòng', quantity: 1, unit: 'phòng' }] },
+    { item_line_no: 1, title: 'Nhận phòng, kê bàn ghế', start_offset_days: -1, due_offset_days: -1, priority: 'medium', estimated_hours: 4, planned_resources: [] },
     { phase_name: 'Tổ chức', title: 'Điều phối hội thảo', start_offset_days: 0, due_offset_days: 0, priority: 'high', planned_resources: [{ type: 'personnel', name: 'Điều phối', quantity: 2, unit: 'người' }] },
     { phase_name: 'Kết thúc', title: 'Nghiệm thu', start_offset_days: 1, due_offset_days: 2, priority: 'medium', planned_resources: [] },
   ],
@@ -77,7 +78,11 @@ const created = await call(`${EV}/packages`, 'POST', body(), manager)
 check('Quản lý tạo gói → 201', created.status, 201)
 const pkg = created.data
 check('Giá trọn gói = (20tr + 5tr) × 1,1', pkg?.price_total, 27_500_000)
-check('Lưu đủ 2 hạng mục + 3 công việc', `${pkg?.items.length}|${pkg?.tasks.length}`, '2|3')
+check('Lưu đủ 2 hạng mục + 4 công việc', `${pkg?.items.length}|${pkg?.tasks.length}`, '2|4')
+check('Công việc gắn hạng mục → giai đoạn = mục của báo giá', pkg?.tasks.map((t) => `${t.item_line_no ?? '-'}:${t.phase_name}`).join(','), '1:Địa điểm,1:Địa điểm,-:Tổ chức,-:Kết thúc')
+check('Công việc gắn hạng mục không có trong gói → 422', (await call(`${EV}/packages`, 'POST', body({ code: `${code}-X`, tasks: [{ item_line_no: 3, title: 'Y', start_offset_days: -2, due_offset_days: -1, priority: 'low' }] }), manager)).status, 422)
+const sample = seeded.data.filter((p) => ['HN-50', 'GALA-100', 'KT-80'].includes(p.code))
+check('Gói mẫu: mỗi hạng mục báo giá có công việc riêng, đúng mục', sample.every((p) => p.items.every((i) => p.tasks.some((t) => t.item_line_no === i.line_no && t.phase_name === i.category))), true)
 check('Trùng mã gói → 409', (await call(`${EV}/packages`, 'POST', body(), manager)).status, 409)
 check('Quản lý ngừng bán gói → 200', (await call(`${EV}/packages/${pkg.id}`, 'PUT', body({ is_active: false }), manager)).status, 200)
 check('Gói ngừng bán không hiện với CSKH', (await call(`${EV}/packages`, 'GET', null, cskh)).data.some((p) => p.id === pkg.id), false)
@@ -116,12 +121,17 @@ const event = (await call(R('/events'), 'POST', { quotation_id: q.id, name: 'H�
 check('Tạo sự kiện từ hồ sơ có gói → new', event?.status, 'new')
 const sug = await call(`${EV}/events/${event.id}/plan/suggestions`, 'GET', null, emA.token)
 check('Gợi ý kế hoạch → 200', sug.status, 200)
-// 06/12/2026: tiến độ công việc theo chi tiết báo giá – mỗi mục (category) = 1 giai đoạn, mỗi hạng mục = 1 công việc
+// 06/12/2026: tiến độ công việc theo chi tiết báo giá – mỗi mục (category) = 1 giai đoạn, mỗi hạng mục chia thành các công việc
 const qItems = q?.items ?? []
-check('Gợi ý theo chi tiết báo giá', `${sug.data?.template_code ?? null}|${sug.data?.template_name}`, 'null|Theo chi tiết báo giá')
-check('Giai đoạn = các mục của báo giá (đúng thứ tự)', sug.data?.phases.map((p) => p.name).join(','), [...new Set(qItems.map((i) => i.category?.trim() || 'Hạng mục khác'))].join(','))
-check('Công việc = từng hạng mục báo giá, nguồn "quotation"', `${sug.data?.tasks.map((t) => t.title).join(',')}|${sug.data?.tasks.every((t) => t.source === 'quotation')}`, `${qItems.map((i) => i.item_name).join(',')}|true`)
-check('Mỗi công việc có nguồn lực dự kiến, hạn trước giờ tổ chức', sug.data?.tasks.every((t) => t.planned_resources.length > 0 && t.due_date <= event.start_time), true)
+const sPhases = sug.data?.phases.map((p) => p.name) ?? []
+const sTasks = sug.data?.tasks ?? []
+check('Gợi ý ghi nguồn là gói', sug.data?.template_code, pkg.code)
+check('Giai đoạn = các mục của báo giá (đúng thứ tự), rồi tới việc chung của gói', sPhases.join(','), [...new Set(qItems.map((i) => i.category)), 'Tổ chức', 'Kết thúc'].join(','))
+check('Hạng mục có trong gói → các việc chi tiết; hạng mục gói chưa soạn việc → việc theo luật chung', sTasks.map((t) => `${sPhases[t.phase_index]}/${t.title}/${t.source}`).join(','),
+  'Địa điểm/Chốt phòng/package,Địa điểm/Nhận phòng, kê bàn ghế/package,Nhân sự/Chọn và ký hợp đồng MC/quotation,Nhân sự/Duyệt lời dẫn với MC/quotation,Tổ chức/Điều phối hội thảo/package,Kết thúc/Nghiệm thu/package')
+check('Công việc chi tiết gắn đúng hạng mục báo giá', sTasks.map((t) => t.quotation_item_id ?? '-').join(','), [qItems[0].id, qItems[0].id, qItems[1].id, qItems[1].id, '-', '-'].join(','))
+check('Công việc theo hạng mục có nguồn lực, hạn trước giờ tổ chức', sTasks.filter((t) => t.quotation_item_id).every((t) => t.planned_resources.length > 0 && t.due_date <= event.start_time), true)
+check('Mang theo giờ ước tính và kết quả bàn giao', `${sTasks[1]?.estimated_hours}|${sTasks[0]?.deliverable}`, '4|Hợp đồng phòng')
 
 // ---- Khách đồng ý gói ⇒ bỏ qua đánh giá, báo giá nháp tạo sẵn từ gói, Quản lý kiểm tra rồi gửi
 const req2 = (await call(`${EV}/requests`, 'POST', { requester_name: 'Khách chốt gói', requester_email: cemail, requester_phone: '0912000777', event_type: 'Hội nghị - Hội thảo', expected_start_time: day(50), guest_count: 55, expected_budget: 30_000_000 }, customer)).data

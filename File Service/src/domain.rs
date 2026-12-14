@@ -173,6 +173,8 @@ pub enum EntityType {
     EventCost,
     Payment,
     EventDocument,
+    /// Tệp trong góp ý công việc – khách hàng và người quản lý cùng xem
+    TaskComment,
 }
 impl EntityType {
     pub fn as_str(self) -> &'static str {
@@ -181,10 +183,11 @@ impl EntityType {
             Self::EventCost => "event_cost",
             Self::Payment => "payment",
             Self::EventDocument => "event_document",
+            Self::TaskComment => "task_comment",
         }
     }
     pub fn parse(raw: &str) -> Option<Self> {
-        [Self::TaskProgress, Self::EventCost, Self::Payment, Self::EventDocument].into_iter().find(|t| t.as_str() == raw)
+        [Self::TaskProgress, Self::EventCost, Self::Payment, Self::EventDocument, Self::TaskComment].into_iter().find(|t| t.as_str() == raw)
     }
 }
 
