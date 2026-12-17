@@ -64,7 +64,7 @@ await call(R('/submit-evaluation'), 'POST', { manager_id: sub(manager) }, cskh)
 await call(R('/evaluations'), 'POST', { priority: 'high', result: 'accept', scope_note: 'Địa điểm; MC' }, manager)
 
 // ===== T-802: giá vốn, số ngày, chi tiết, biên lợi nhuận =====
-const detail = [{ kind: 'staff', name: 'Kỹ thuật viên âm thanh', quantity: 1, unit: 'người' }, { kind: 'equipment', name: 'Micro không dây', quantity: 4, unit: 'chiếc' }]
+const detail = [{ kind: 'staff', name: 'Kỹ thuật viên âm thanh', quantity: 1, unit: 'người', customer_visible: true }, { kind: 'equipment', name: 'Micro không dây', quantity: 4, unit: 'chiếc' }]
 const lowMargin = { valid_until: day(10).slice(0, 10), payment_method: 'Chuyển khoản', payment_schedule: 'Cọc 40%', template_code: 'HOI_NGHI', vat_rate: 8,
   items: [{ item_name: 'Âm thanh hội nghị', category: 'Kỹ thuật', unit: 'Gói', quantity: 1, days: 2, unit_price: 50_000_000, unit_cost: 45_000_000, details: detail }] }
 const q = await call(R('/quotations'), 'POST', lowMargin, manager)
@@ -88,7 +88,7 @@ check('Gửi báo giá biên 25% → 200', (await call(`${EV}/quotations/${q.dat
 const customerView = (await call(R('/quotations'), 'GET', null, customer)).data[0]
 check('Khách KHÔNG thấy tổng giá vốn', 'cost_total' in customerView, false)
 check('Khách KHÔNG thấy đơn giá vốn hạng mục', 'unit_cost' in customerView.items[0], false)
-check('Khách thấy chi tiết setup / nhân sự / vật tư', customerView.items[0].details.length, 2)
+check('Khách chỉ thấy chi tiết được đánh dấu "Khách xem"', customerView.items[0].details.map((d) => d.customer_visible), 'true')
 const related = (await call(`${EV}/requests/related?limit=100&offset=0`, 'GET', null, customer)).data.quotations.find((x) => x.id === q.data.id)
 check('…cả ở API gom /requests/related', related && !('cost_total' in related) && !('unit_cost' in related.items[0]), true)
 check('Nhân sự thấy giá vốn', (await call(R('/quotations'), 'GET', null, manager)).data[0].cost_total, 75_000_000)

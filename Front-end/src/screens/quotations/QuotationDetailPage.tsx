@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { CalendarPlus, Pencil, Printer, Send } from 'lucide-react'
+import { CalendarPlus, EyeOff, Pencil, Send, UserRound } from 'lucide-react'
 import { NotFound } from '../../app/guards'
 import { can, PERM } from '../../app/permissions'
 import { useReloadOnMiss } from '../../data/api/useReloadOnMiss'
@@ -12,12 +12,15 @@ import { useToast } from '../../components/ui/Toast'
 import { QUOTATION_STATUS } from '../../constants/status'
 import { quotationApi } from '../../data/api/endpoints'
 import { useApi } from '../../data/api/useApi'
-import { quotationTotal, userName } from '../../data/selectors'
+import { quotationBreakdown, quotationCost, quotationTotal, userName } from '../../data/selectors'
 import { useCurrentUser, useStore } from '../../data/store'
 import { cn, date, dateTime, daysUntil, money } from '../../utils/format'
 import { stageLink } from '../../app/lifecycle'
 import { CreateEventModal } from '../events/CreateEventModal'
-import { QuotationDocument } from './QuotationDocument'
+import { PdfButton } from '../../pdf/PdfButton'
+import { quotationPdf } from '../../pdf/quotationPdf'
+import { MarginPanel } from './QuotationItemsEditor'
+import { QuotationDocument, type QuoteAudience } from './QuotationDocument'
 
 /** Chi tiết báo giá trong hệ thống nội bộ (khách hàng xem tại cổng khách hàng) */
 export function QuotationDetailPage() {
@@ -27,6 +30,8 @@ export function QuotationDetailPage() {
   const navigate = useNavigate()
   const toast = useToast()
   const [creating, setCreating] = useState(false)
+  // Tách bản gửi khách và bản nội bộ: mặc định là đúng bản khách nhận
+  const [audience, setAudience] = useState<QuoteAudience>('customer')
   const api = useApi()
 
   const quote = data.quotations.find((item) => item.id === id)
@@ -45,6 +50,8 @@ export function QuotationDetailPage() {
   // Hồ sơ đã bị từ chối / trả về CSKH ⇒ bản nháp không gửi được
   const sendable = !api.apiMode || request.status === 'EVALUATED'
   const requestClosed = ['REJECTED', 'CANCELLED'].includes(request.status)
+  // Máy chủ chỉ trả giá vốn cho người có quyền báo giá / giám sát; không có thì chỉ còn bản khách
+  const seesCost = quote.items.some((item) => (item.unit_cost ?? 0) > 0)
 
   const sendDraft = () => {
     if (api.apiMode) {
@@ -68,7 +75,7 @@ export function QuotationDetailPage() {
         title={<span className="flex flex-wrap items-center gap-3">Báo giá {quote.quotation_code}<StatusBadge map={QUOTATION_STATUS} value={quote.status} /></span>}
         meta={<><span>Phiên bản {quote.version}</span><span>Lập bởi {userName(data, quote.created_by)}</span><span>Yêu cầu <Link to={`/app/requests/${request.id}`} className="text-brand-600 hover:underline">{request.code}</Link></span></>}
         actions={<>
-          <Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => window.print()}>In / PDF</Button>
+          <PdfButton make={() => quotationPdf(quote, request, customer, audience)}>{audience === 'internal' ? 'PDF nội bộ' : 'PDF gửi khách'}</PdfButton>
           {isManager && quote.status === 'DRAFT' && <ButtonLink to={`/app/quotations/${quote.id}/edit`} variant="secondary" icon={<Pencil className="size-4" />}>Chỉnh sửa</ButtonLink>}
           {isManager && quote.status === 'DRAFT' && sendable && <Button icon={<Send className="size-4" />} onClick={sendDraft}>Gửi khách hàng</Button>}
           {isManager && isLatest && !requestClosed && ['REVISION_REQUESTED', 'SENT', 'EXPIRED'].includes(quote.status) && <ButtonLink to={`/app/quotations/${quote.id}/edit`} variant={quote.status === 'REVISION_REQUESTED' ? 'primary' : 'secondary'} icon={<Pencil className="size-4" />}>Tạo phiên bản mới</ButtonLink>}
@@ -87,8 +94,21 @@ export function QuotationDetailPage() {
       {!isLatest &&<div className="mb-6"><Alert tone="gray" title="Đây là phiên bản cũ">Báo giá đã có phiên bản mới hơn. <button className="font-semibold text-brand-600" onClick={() => navigate(`/app/quotations/${versions[0].id}`)}>Xem phiên bản {versions[0].version}</button></Alert></div>}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <QuotationDocument quote={quote} request={request} customer={customer} />
+        <div className="min-w-0 space-y-4">
+          {seesCost && (
+            <div role="tablist" aria-label="Phiên bản báo giá" className="grid gap-2 sm:grid-cols-2">
+              {([['customer', 'Bản gửi khách hàng', 'Đúng những gì khách thấy: không giá vốn, chỉ dòng đã đánh dấu', <UserRound key="c" className="size-5" />], ['internal', 'Bản nội bộ', 'Thêm giá vốn, lợi nhuận và toàn bộ chi tiết thực hiện', <EyeOff key="i" className="size-5" />]] as const).map(([value, title, hint, icon]) => (
+                <button key={value} role="tab" aria-selected={audience === value} onClick={() => setAudience(value)}
+                  className={cn('flex items-center gap-3 rounded-xl border p-3 text-left transition', audience === value ? (value === 'internal' ? 'border-red-500 bg-red-50 text-red-800 ring-1 ring-red-500' : 'border-brand-500 bg-brand-50 text-brand-800 ring-1 ring-brand-500') : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300')}>
+                  {icon}<span><span className="block text-sm font-semibold">{title}</span><span className="block text-xs opacity-80">{hint}</span></span>
+                </button>
+              ))}
+            </div>
+          )}
+          <QuotationDocument quote={quote} request={request} customer={customer} audience={audience} />
+        </div>
         <aside className="space-y-6">
+          {audience === 'internal' && <MarginPanel net={quotationBreakdown(quote).taxable} cost={quotationCost(quote)} />}
           <Card>
             <CardHeader title="Lịch sử phiên bản" description={`${versions.length} phiên bản`} />
             <ul className="p-2">

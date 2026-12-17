@@ -97,6 +97,8 @@ mod costs;
 mod payments;
 #[path = "application/closure.rs"]
 mod closure;
+#[path = "application/event_reports.rs"]
+mod event_reports;
 #[path = "application/task_comments.rs"]
 mod task_comments;
 #[path = "application/outbox.rs"]

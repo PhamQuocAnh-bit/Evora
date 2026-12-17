@@ -387,11 +387,16 @@ async function main() {
   })
   await test('Flow', 'UC-18 Hoàn tất sự kiện', async () => {
     // T-501 (UC-18): chỉ hoàn tất khi đã qua thời điểm kết thúc; còn cảnh báo (vd. chưa thu đủ) phải xác nhận đã xem
-    expectStatus(await call('events', `/events/${ctx.event}/status`, { method: 'PUT', token: em, body: { status: 'completed', note: 'Thành công', acknowledge_warnings: true } }), 422, 'hoàn tất khi chưa qua giờ kết thúc')
+    // 17/12: quản lý sự kiện viết báo cáo tổng kết → quản lý chung duyệt → sự kiện đóng
+    const report = { result_summary: 'Thành công', customer_summary: 'Cảm ơn quý khách', cost_note: 'Trong dự toán' }
+    expectStatus(await call('events', `/events/${ctx.event}/report`, { method: 'PUT', token: em, body: report }), 200, 'lưu báo cáo')
+    const submit = () => call('events', `/events/${ctx.event}/report/submit`, { method: 'POST', token: em, body: { acknowledge_warnings: true } })
+    expectStatus(await submit(), 422, 'gửi duyệt khi chưa qua giờ kết thúc')
     const past = (h) => new Date(Date.now() - h * 3600_000).toISOString()
     expectStatus(await call('events', `/events/${ctx.event}`, { method: 'PATCH', token: em, body: { start_time: past(5), end_time: past(1) } }), 200, 'dời thời gian tổ chức về quá khứ')
-    const r = await call('events', `/events/${ctx.event}/status`, { method: 'PUT', token: em, body: { status: 'completed', note: 'Thành công', acknowledge_warnings: true } })
-    expectStatus(r, 200); expect(r.body.status === 'completed', 'chưa hoàn tất')
+    expectStatus(await submit(), 200, 'gửi duyệt')
+    const r = await call('events', `/events/${ctx.event}/report/review`, { method: 'POST', token: manager, body: { decision: 'approve' } })
+    expectStatus(r, 200); expect(r.body.report.status === 'approved' && r.body.frozen, 'chưa hoàn tất')
   })
 
   // ============ Giới hạn tần suất (chạy cuối vì khóa IP trong 1 phút) ============

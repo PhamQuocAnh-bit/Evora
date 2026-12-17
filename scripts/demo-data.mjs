@@ -9,17 +9,17 @@ export const PRICES = {
   'Kịch bản chương trình': ['Bộ', 1, 12_000_000, 0.6],
   'Kịch bản kỹ thuật': ['Bộ', 1, 6_000_000, 0.6],
   'Dịch vụ gửi thư mời, xác nhận tham dự (RSVP)': ['Khách', each, 35_000, 0.7],
-  'Thuê địa điểm tổ chức': ['Ngày', 1, 60_000_000, 0.8, [['setup', 'Phòng chờ khách VIP'], ['equipment', 'Máy chiếu và màn chiếu phụ', 'bộ', 1]]],
+  'Thuê địa điểm tổ chức': ['Ngày', 1, 60_000_000, 0.8, [['setup', 'Phòng chờ khách VIP', undefined, undefined, true], ['equipment', 'Máy chiếu và màn chiếu phụ', 'bộ', 1, true]]],
   Teabreak: ['Suất', each, 95_000, 0.76],
   Buffet: ['Suất', each, 450_000, 0.78],
-  'Tiệc bàn (set menu)': ['Suất', each, 650_000, 0.78, [['setup', 'Bàn tròn 10 khách, khăn và áo ghế']]],
+  'Tiệc bàn (set menu)': ['Suất', each, 650_000, 0.78, [['setup', 'Bàn tròn 10 khách, khăn và áo ghế', undefined, undefined, true]]],
   'Đồ uống': ['Suất', each, 90_000, 0.75],
   'Hồ sơ PCCC, an ninh': ['Bộ', 1, 12_000_000, 0.75],
   'Xe đưa đón khách mời': ['Xe', per(40), 7_500_000, 0.8],
   'Lưu trú khách sạn': ['Phòng', per(2), 950_000, 0.82],
   'Key Visual đồng bộ': ['Bộ', 1, 14_000_000, 0.6],
   'Ấn phẩm in ấn': ['Gói', 1, 16_000_000, 0.75],
-  'Sân khấu': ['m²', 60, 550_000, 0.75, [['material', 'Khung thép, sàn gỗ phủ thảm'], ['setup', 'Bậc tam cấp và viền đèn LED']]],
+  'Sân khấu': ['m²', 60, 550_000, 0.75, [['material', 'Khung thép, sàn gỗ phủ thảm'], ['setup', 'Bậc tam cấp và viền đèn LED', undefined, undefined, true]]],
   Backdrop: ['m²', 40, 350_000, 0.72],
   'Cổng chào': ['Bộ', 1, 12_000_000, 0.75],
   'Khu vực check-in': ['Khu', 1, 15_000_000, 0.74],
@@ -119,6 +119,7 @@ export const EVENTS = [
       production: ['Key Visual đồng bộ', 'Backdrop', 'Hệ thống âm thanh', 'Vận chuyển, lắp đặt'], staffing: ['Điều phối viên hiện trường', 'MC', 'Nhân viên y tế'],
       media_coverage: ['Quay phim toàn bộ sự kiện', 'Quay flycam (ngoài trời)', 'Video tổng kết (recap / highlight)'], onsite_ops: ['Buổi tổng duyệt trước sự kiện', 'Tháo dỡ, hoàn trả mặt bằng'],
     },
+    overrun: true, // thực chi nhỉnh hơn dự toán, báo cáo phải giải trình
     venue: 35_000_000, rating: 5, review: 'Trò chơi vui, an toàn, cả công ty tham gia nhiệt tình. Video tổng kết dựng rất có hồn.',
     result: 'Đủ 100 người tham gia, không có sự cố y tế. Video tổng kết đã bàn giao sau 3 ngày.',
   },
@@ -126,6 +127,7 @@ export const EVENTS = [
     stage: 'completed', D: -72, kind: 'ra_mat', em: 'qlsk2', customer: 4, company: 'Công ty CP Xe điện Volta', name: 'Lễ ra mắt xe máy điện Volta S1', guests: 200, location: 'GEM Center, TP. Hồ Chí Minh',
     objective: 'Giới thiệu / ra mắt sản phẩm; Quảng bá thương hiệu', audience: 'Báo chí, KOL; Đối tác; Khách hàng',
     ...full({ concept_plan: ['Kịch bản kỹ thuật'], sourcing_booking: ['Teabreak'], production: ['Khu vực check-in', 'Pháo điện'], media_coverage: ['Booking báo chí', 'Livestream đa nền tảng (Facebook, YouTube, TikTok)'] }), venue: 65_000_000,
+    redo: 'Nhờ bổ sung bài học rút ra để dùng cho lễ ra mắt pin sắp tới.',
     rating: 5, review: 'Màn mở màn ấn tượng, báo chí đưa tin tốt. Đội kỹ thuật phối hợp rất chuyên nghiệp.',
     result: '38 cơ quan báo chí, KOL tham dự. Livestream ổn định suốt chương trình. Bàn giao đủ ảnh, video cho hãng.',
   },
@@ -141,6 +143,12 @@ export const EVENTS = [
     objective: 'Quảng bá thương hiệu', audience: 'Khách hàng; Đối tác; Báo chí, KOL', ...byPackage('KT-80'),
     rating: 4, review: 'Buổi lễ trang trọng, đúng giờ lành. Hoa tươi đẹp. Phần tiệc nhẹ ra hơi chậm một chút.',
     result: 'Cắt băng đúng giờ. Phần tiệc nhẹ chậm 10 phút do khách đến cùng lúc, lần sau chuẩn bị sẵn hai quầy phục vụ.',
+  },
+  {
+    stage: 'ended', reported: true, D: -9, kind: 'tat_nien', em: 'qlsk2', customer: 3, company: 'Công ty TNHH Dược phẩm Minh Long', name: 'Tất niên Minh Long 2026', guests: 140, location: 'Khách sạn Pan Pacific, Hà Nội',
+    objective: 'Gắn kết nội bộ', audience: 'Nhân viên nội bộ',
+    ...partial({ venue_catering: ['Thuê địa điểm tổ chức', 'Tiệc bàn (set menu)'], equipment: ['Loa full', 'Màn hình LED'], personnel: ['MC', 'Ban nhạc', 'Lễ tân (PG/PB)'], media: ['Chụp ảnh toàn cảnh & khoảnh khắc khách mời'] }), venue: 40_000_000,
+    result: 'Đón 137/140 khách. Chương trình kết thúc đúng 22h, phần vinh danh được khách khen.',
   },
   {
     stage: 'ended', D: -6, kind: 'ky_niem', em: 'qlsk', customer: 7, company: 'Công ty CP Vận tải An Khang', name: 'Lễ kỷ niệm 10 năm An Khang', guests: 180, location: 'Trung tâm tiệc cưới Almaz, Hà Nội',
@@ -249,6 +257,39 @@ export const reviseNote = (title, n) => pick({
   writing: ['Thiếu thời lượng cho từng nội dung, bổ sung rồi gửi lại.', 'Chưa ghi người phụ trách ở từng mục, cập nhật thêm.'],
   onsite: ['Thiếu ảnh hiện trường, chụp bổ sung rồi gửi lại.', 'Báo cáo chưa ghi các điểm phát sinh, bổ sung thêm.'],
 }[kindOf(title)], n)
+
+/** Kết quả công bố cho khách: có gì, bao nhiêu, ở đâu. Không nói cách làm, nhà cung cấp hay chi phí */
+export const SHARED_FILE = /visual|nhận diện|ấn phẩm|concept|kịch bản chương trình|ảnh|phim|video/i
+export const outputText = (item, line) => {
+  const size = line && line.quantity > 1 ? ` ${Number(line.quantity).toLocaleString('vi-VN')} ${line.unit.toLowerCase()}` : ''
+  const found = [
+    [/concept/i, 'Concept đã thống nhất với quý khách, áp dụng cho toàn bộ thiết kế.'], [/kịch bản/i, 'Bản kịch bản cuối theo góp ý của quý khách, có thời lượng từng phần.'],
+    [/visual|nhận diện/i, 'Bộ nhận diện đã duyệt, đủ kích thước cho màn hình, backdrop và ấn phẩm.'], [/ấn phẩm|standee/i, `Đã in${size} đúng mẫu duyệt.`], [/thư mời/i, 'Thư mời đã gửi, có danh sách khách xác nhận.'],
+    [/địa điểm/i, 'Địa điểm đã nhận bàn giao đúng giờ, đủ phòng và tiện ích theo hợp đồng.'], [/tiệc bàn|buffet|teabreak|uống/i, `Đã chốt${size}, thực đơn theo lựa chọn của quý khách.`],
+    [/led/i, `Màn hình LED${size} đã lắp, chạy thử nội dung trình chiếu.`], [/âm thanh|loa|micro/i, 'Hệ thống âm thanh đã lắp và thử tại địa điểm.'], [/ánh sáng|đèn/i, 'Hệ thống ánh sáng đã lắp và thử theo kịch bản.'],
+    [/sân khấu|backdrop|cổng|gian hàng|nhà bạt|check-in/i, `${item}${size} đã dựng xong theo bản vẽ duyệt.`], [/^mc$|ca sĩ|ban nhạc|phiên dịch/i, 'Đã xác nhận lịch, có mặt tại buổi tổng duyệt.'],
+    [/điều phối|lễ tân|phục vụ|bảo vệ|y tế/i, `Đã bố trí${size || ' đủ người'} theo vị trí, đồng phục thống nhất.`], [/quay|ảnh|video|livestream/i, 'Đã bàn giao đủ sản phẩm qua đường dẫn tải về.'],
+    [/báo chí/i, 'Đã gửi thư mời và nhận xác nhận của các cơ quan báo chí.'], [/tổng duyệt/i, 'Đã tổng duyệt toàn bộ chương trình cùng các bên.'], [/tháo dỡ/i, 'Đã hoàn trả mặt bằng, ký biên bản với địa điểm.'],
+  ].find(([re]) => re.test(item))
+  return found ? found[1] : `${item}${size} đã hoàn thành đúng báo giá.`
+}
+
+/** Báo cáo tổng kết quản lý sự kiện điền; số liệu lấy từ chính sự kiện */
+export function reportText(e, { redone, behind, estimate, actual, lines }) {
+  const vnd = (v) => `${Math.abs(v).toLocaleString('vi-VN')} đ`
+  const list = (names) => names.slice(0, 3).map((n) => `"${n}"`).join(', ') + (names.length > 3 ? ` và ${names.length - 3} việc khác` : '')
+  const over = lines.filter((l) => l.actual > l.estimated).sort((a, b) => b.actual - b.estimated - (a.actual - a.estimated))[0]
+  const indoor = KINDS[e.kind].format === INDOOR
+  return {
+    result_summary: e.result,
+    done_well: indoor ? 'Đội kỹ thuật có mặt trước 4 giờ, tổng duyệt đủ các phần. Đón khách theo khu vực nên không ùn ở cửa.' : 'Khảo sát địa điểm hai lần nên lắp dựng ngoài trời đúng giờ. Có phương án mưa và máy phát dự phòng.',
+    not_as_expected: [redone.length && `${redone.length} việc phải bổ sung sau khi quản lý kiểm tra: ${list(redone)}.`, behind.length && `Trễ hạn: ${list(behind)}; đã bù tiến độ, không ảnh hưởng ngày tổ chức.`].filter(Boolean).join(' ') || 'Không có hạng mục nào phải làm lại hay trễ hạn.',
+    cost_note: `Thực chi ${vnd(actual)}, ${actual > estimate ? `vượt ${vnd(actual - estimate)} so với` : `thấp hơn ${vnd(estimate - actual)} so với`} dự toán.${over ? ` Vượt nhiều nhất là ${over.name} (${vnd(over.actual - over.estimated)}), do đơn giá tăng vào mùa cao điểm.` : ''}`,
+    lessons: e.kind === 'ra_mat' ? 'Chốt danh sách báo chí trước 7 ngày. Đặt nhà cung cấp dự phòng cho màn hình LED.' : 'Yêu cầu nhà cung cấp gửi biên bản có chữ ký ngay khi giao. Chốt số khách trước 7 ngày.',
+    customer_summary: `Evora cảm ơn ${e.company} đã tin tưởng. ${e.name} đã diễn ra trọn vẹn, các hạng mục trong hợp đồng được bàn giao đầy đủ.`,
+    customer_recommendation: 'Lần tới, quý khách chốt danh sách khách mời sớm hơn một tuần để chúng tôi chuẩn bị chỗ ngồi và suất ăn sát hơn.',
+  }
+}
 
 /** Khách góp ý trong công việc đang làm → Quản lý sự kiện trả lời */
 export const COMMENTS = [

@@ -13,7 +13,7 @@ import { quotationBreakdown } from '../../data/selectors'
 import { useCurrentUser } from '../../data/store'
 import type { QuotationItem } from '../../types/models'
 import { money, uid } from '../../utils/format'
-import { orderByGroup, QuotationItemsEditor } from '../quotations/QuotationItemsEditor'
+import { orderByGroup, QuotationItemsEditor, StaffingNotice } from '../quotations/QuotationItemsEditor'
 import { canManagePackages, durationLabel } from './packageUtils'
 import { PackageDetailView } from './PackageDetailView'
 import { PackageTasksEditor, type PackageTaskDraft } from './PackageTasksEditor'
@@ -113,6 +113,7 @@ export function PackageEditorPage() {
             <div className="p-5"><ChecklistTable selected={groups} onChange={setGroups} options={SERVICE_GROUPS} disabled={!editable} itemHeader="Nhóm dịch vụ" checkHeader="Có trong gói" /></div>
           </Card>
 
+          <StaffingNotice items={items} setItems={setItems} guests={100} />
           <fieldset disabled={!editable}><QuotationItemsEditor items={items} setItems={setItems} revisionFor={() => []} showCost={editable} /></fieldset>
 
           <PackageTasksEditor items={items} tasks={tasks} onChange={setTasks} />

@@ -42,7 +42,7 @@ export function TaskFormModal({ event, task, open, onClose, assignOnly }: { even
       api.run(async () => {
         const taskId = task?.id ?? (await eventApi.createTask(event.id, {
           title: payload.title, description: payload.description || undefined, phase: payload.phase.toLowerCase(),
-          priority: payload.priority.toLowerCase(), due_date: payload.due_date, is_customer_visible: true,
+          priority: payload.priority.toLowerCase(), due_date: payload.due_date, is_customer_visible: false, // bật ở "Kết quả đưa cho khách" trong công việc
         })).id
         for (const userId of added) await eventApi.assignTask(taskId, userId)
       }, task ? 'Đã phân công công việc' : 'Đã thêm công việc').then((ok) => ok && onClose())
