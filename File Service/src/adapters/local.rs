@@ -50,7 +50,7 @@ impl UrlSigner {
 
 pub struct LocalStorage {
     root: PathBuf,
-    /// Tiền tố URL trình duyệt dùng, vd. `/api/files` (qua proxy Vite / Kong) – không có '/' cuối
+    /// Tiền tố URL trình duyệt dùng, vd. `/api/files` (qua proxy) – không có '/' cuối
     public_base: String,
     signer: UrlSigner,
 }

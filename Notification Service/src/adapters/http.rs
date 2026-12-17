@@ -1,4 +1,4 @@
-//! HTTP API của Notification Service. Qua Gateway / proxy Vite: `/api/notifications/...` → `http://127.0.0.1:8085/notifications/...`
+//! HTTP API của Notification Service. Qua proxy Vite: `/api/notifications/...` → `http://127.0.0.1:8085/notifications/...`
 //! Nội bộ: `POST /internal/events` (Event Service gửi sự kiện outbox, khóa `x-internal-service-key`).
 
 use std::sync::Arc;

@@ -4,7 +4,6 @@
 # Secret của mọi service / front-end (setup-env.mjs sinh ra) – không bao giờ commit
 **/.env
 **/.env.local
-API Gateway/kong.yml
 # Rust / Node
 **/target/
 **/node_modules/
