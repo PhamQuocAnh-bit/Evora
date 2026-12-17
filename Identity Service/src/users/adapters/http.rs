@@ -56,7 +56,7 @@ pub fn router(use_cases: Arc<UserUseCases>) -> Router {
     let public = Router::new()
         .route("/health", get(health))
         .with_state(state.clone());
-    // Lời gọi giữa các service (khóa X-Internal-Service-Key); Gateway chặn /api/*/internal/*
+    // Lời gọi giữa các service (khóa X-Internal-Service-Key)
     let internal = Router::new()
         .route("/internal/users/{user_id}/status", get(internal_account_status))
         .route("/internal/directory", get(internal_directory))

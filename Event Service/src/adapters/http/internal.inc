@@ -1,6 +1,6 @@
 // T-300: File Service hỏi quyền với tệp đính kèm – GET /internal/access
 // Chỉ gọi giữa các service: khóa nội bộ sai/thiếu → 404 (không lộ endpoint; File coi 404 là lỗi cấu hình → 503);
-// không có quyền HOẶC đối tượng không tồn tại → 403 {"allowed":false}. Kong chặn /api/events/internal.
+// không có quyền HOẶC đối tượng không tồn tại → 403 {"allowed":false}.
 // Người dùng thật vẫn phải có access token hợp lệ (File chuyển tiếp token) – Event tự xác thực.
 
 #[derive(Deserialize)]

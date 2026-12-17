@@ -124,7 +124,7 @@ pub fn harden(router: Router, config: HardeningConfig, rules: Vec<RateRule>) -> 
 
 fn client_ip(request: &Request, trust_proxy: bool) -> IpAddr {
     if trust_proxy {
-        // Lấy địa chỉ proxy (Gateway/Vite) gắn cuối cùng; các giá trị phía trước do client tự gửi nên có thể giả mạo
+        // Lấy địa chỉ proxy (Vite) gắn cuối cùng; các giá trị phía trước do client tự gửi nên có thể giả mạo
         let forwarded = request.headers().get("x-forwarded-for").and_then(|v| v.to_str().ok()).and_then(|v| v.rsplit(',').next()).and_then(|v| v.trim().parse().ok());
         if let Some(ip) = forwarded {
             return ip;
