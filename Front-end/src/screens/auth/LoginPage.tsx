@@ -13,7 +13,7 @@ import { useToast } from '../../components/ui/Toast'
 import { useStore } from '../../data/store'
 import type { User } from '../../types/models'
 import { facebookConfigured, preloadFacebook, signInWithFacebook } from '../../utils/facebook'
-import { googleConfigured, signInWithGoogle } from '../../utils/google'
+import { googleConfigured, googleProfile, startGoogleSignIn, takeGoogleRedirect } from '../../utils/google'
 
 /** Đăng nhập dành cho khách hàng (cổng khách hàng) */
 export function LoginPage() {
@@ -49,14 +49,14 @@ export function LoginPage() {
 
   const from = (location.state as { from?: string } | null)?.from
 
-  const finish = (user: User) => {
+  const finish = (user: User, returnTo = from) => {
     if (user.role !== 'CUSTOMER') {
       logout()
       setError('Đây là tài khoản nội bộ. Vui lòng đăng nhập tại Cổng nhân viên.')
       return
     }
     toast.success(`Chào mừng trở lại, ${user.full_name.split(' ').at(-1)}!`)
-    navigate(from?.startsWith('/khach-hang') ? from : homePath(user), { replace: true })
+    navigate(returnTo?.startsWith('/khach-hang') ? returnTo : homePath(user), { replace: true })
   }
 
   const submit = async (event: FormEvent) => {
@@ -73,18 +73,32 @@ export function LoginPage() {
     }
   }
 
-  const google = async () => {
+  const google = () => {
     setError('')
     if (!googleConfigured) { setGoogleDemo(true); return }
     setGoogleLoading(true)
+    startGoogleSignIn(from)
+  }
+
+  const finishGoogle = async (token: string, returnTo?: string) => {
+    setGoogleLoading(true)
     try {
-      finish(await loginWithGoogle(await signInWithGoogle()))
+      finish(await loginWithGoogle(await googleProfile(token)), returnTo)
     } catch (reason) {
       setError((reason as Error).message)
     } finally {
       setGoogleLoading(false)
     }
   }
+
+  // Vừa quay về từ Google: đổi token lấy phiên đăng nhập (takeGoogleRedirect chỉ trả kết quả một lần)
+  useEffect(() => {
+    const result = takeGoogleRedirect()
+    if (!result) return
+    if ('error' in result) setError(result.error)
+    else void finishGoogle(result.token, result.from)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const sample = data.users.find((user) => user.role === 'CUSTOMER' && user.status === 'ACTIVE')
 

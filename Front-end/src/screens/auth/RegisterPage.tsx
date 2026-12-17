@@ -9,7 +9,7 @@ import { useToast } from '../../components/ui/Toast'
 import { useStore } from '../../data/store'
 import type { User } from '../../types/models'
 import { facebookConfigured, preloadFacebook, signInWithFacebook } from '../../utils/facebook'
-import { googleConfigured, signInWithGoogle } from '../../utils/google'
+import { googleConfigured, startGoogleSignIn } from '../../utils/google'
 
 const BENEFITS = [
   { icon: CalendarHeart, text: 'Theo dõi tiến độ sự kiện của bạn mọi lúc' },
@@ -19,7 +19,7 @@ const BENEFITS = [
 
 /** Đăng ký khách hàng bằng Google hoặc Facebook: Identity Service xác minh token với nhà cung cấp rồi tạo tài khoản */
 export function RegisterPage() {
-  const { loginWithGoogle, loginWithFacebook, logout } = useStore()
+  const { loginWithFacebook, logout } = useStore()
   const navigate = useNavigate()
   const toast = useToast()
   const [error, setError] = useState('')
@@ -48,7 +48,9 @@ export function RegisterPage() {
 
   const google = () => {
     if (!googleConfigured) { setError('Đăng ký bằng Google chưa được cấu hình (thiếu Google Client ID).'); return }
-    void run('google', async () => loginWithGoogle(await signInWithGoogle()))
+    // Google đưa về trang đăng nhập, ở đó tài khoản khách hàng được tạo nếu chưa có
+    setLoading('google')
+    startGoogleSignIn()
   }
 
   const facebook = () => {
