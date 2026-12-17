@@ -43,22 +43,17 @@ function devAccounts(env: Record<string, string>): Plugin {
 }
 
 export default defineConfig(({ mode }) => {
-  // API_GATEWAY_URL (Front-end/.env.local, sinh bởi setup-env.mjs --gateway): mọi /api đi qua Kong, Kong tự bỏ tiền tố.
-  // Để trống thì gọi thẳng từng service như trước.
-  const gateway = loadEnv(mode, '.', '').API_GATEWAY_URL
-  const proxy: Record<string, ProxyOptions> = gateway
-    ? { '/api': { target: gateway, changeOrigin: true, xfwd: true } }
-    : {
-        // Identity Service (8081) phục vụ cả /auth/* lẫn /users, /directory, /roles
-        '/api/auth': service('/api/auth', 8081),
-        '/api/users': service('/api/users', 8081),
-        '/api/events': service('/api/events', 8083),
-        // File Service (8084) có tiền tố /files: /api/files/x → /files/x (gồm URL nội dung đã ký /files/{id}/content)
-        '/api/files': service('/api', 8084),
-        // Notification Service (8085, T-310) có tiền tố /notifications: /api/notifications/x → /notifications/x.
-        // /internal/* không nằm dưới tiền tố này nên trình duyệt không gọi tới được.
-        '/api/notifications': service('/api', 8085),
-      }
+  const proxy: Record<string, ProxyOptions> = {
+    // Identity Service (8081) phục vụ cả /auth/* lẫn /users, /directory, /roles
+    '/api/auth': service('/api/auth', 8081),
+    '/api/users': service('/api/users', 8081),
+    '/api/events': service('/api/events', 8083),
+    // File Service (8084) có tiền tố /files: /api/files/x → /files/x (gồm URL nội dung đã ký /files/{id}/content)
+    '/api/files': service('/api', 8084),
+    // Notification Service (8085, T-310) có tiền tố /notifications: /api/notifications/x → /notifications/x.
+    // /internal/* không nằm dưới tiền tố này nên trình duyệt không gọi tới được.
+    '/api/notifications': service('/api', 8085),
+  }
   return {
     plugins: [react(), tailwindcss(), devAccounts(loadEnv(mode, '.', ''))],
     server: {

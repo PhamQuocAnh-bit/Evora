@@ -138,7 +138,7 @@ export async function ensureAccessToken(): Promise<boolean> {
   return refreshSession()
 }
 
-/** Lỗi do API Gateway (Kong) tự trả chỉ có `message` – suy ra mã để hiện thông báo tiếng Việt */
+/** Phản hồi lỗi không có mã (vd. do proxy tự trả) – suy ra mã để hiện thông báo tiếng Việt */
 function codeFromStatus(status: number) {
   const known: Record<number, string> = {
     401: 'UNAUTHORIZED', 403: 'FORBIDDEN', 404: 'NOT_FOUND', 413: 'PAYLOAD_TOO_LARGE',
