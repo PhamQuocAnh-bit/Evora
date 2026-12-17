@@ -6,7 +6,7 @@ export interface GoogleProfile { email: string; name: string; picture?: string; 
 
 interface Pending { state: string; from?: string }
 
-const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined
+const CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim()
 const PENDING_KEY = 'evora.google.pending'
 
 export const googleConfigured = Boolean(CLIENT_ID)

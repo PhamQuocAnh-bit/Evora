@@ -11,7 +11,7 @@ declare global {
   interface Window { FB?: FacebookSdk; fbAsyncInit?: () => void }
 }
 
-const APP_ID = import.meta.env.VITE_FACEBOOK_APP_ID as string | undefined
+const APP_ID = (import.meta.env.VITE_FACEBOOK_APP_ID as string | undefined)?.trim()
 const SDK_SRC = 'https://connect.facebook.net/vi_VN/sdk.js'
 const VERSION = 'v21.0'
 
