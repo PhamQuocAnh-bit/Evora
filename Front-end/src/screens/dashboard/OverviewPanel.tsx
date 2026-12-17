@@ -8,6 +8,7 @@ import type { ApiReportOverview, ApiStatusCount } from '../../data/api/contracts
 import { reportApi } from '../../data/api/endpoints'
 import { mapEventStatus, mapQuotationStatus, mapRequestStatus } from '../../data/api/mapping'
 import { EVENT_STATUS, QUOTATION_STATUS, REQUEST_STATUS } from '../../constants/status'
+import { PdfButton } from '../../pdf/PdfButton'
 import { cn, compactMoney, money } from '../../utils/format'
 import { Funnel, Sparkline, TrendChart, monthLabel } from './OverviewCharts'
 
@@ -97,7 +98,10 @@ export function OverviewPanel({ detailed = false }: { detailed?: boolean }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-slate-500">{data.scope === 'own' ? 'Số liệu các sự kiện bạn phụ trách' : 'Số liệu toàn công ty'} · {monthLabel(months[0]?.month ?? '')} – {monthLabel(thisMonth?.month ?? '')}</p>
-        <Segmented value={period} onChange={setPeriod} options={PERIODS} />
+        <div className="flex flex-wrap items-center gap-3">
+          <Segmented value={period} onChange={setPeriod} options={PERIODS} />
+          {detailed && <PdfButton make={async () => (await import('../../pdf/overviewPdf')).overviewPdf(data)} />}
+        </div>
       </div>
 
       <div className="stat-grid sm:grid-cols-2 xl:grid-cols-4">

@@ -82,6 +82,17 @@ impl EventPackage {
         self.tasks.iter().any(|t| t.item_line_no.is_some())
     }
 
+    /// Khách hàng xem gói: hạng mục + giá bán; không có giá vốn, công việc, ghi chú và chi tiết chưa đánh dấu cho khách
+    pub fn customer_view(self) -> Self {
+        let mut pkg = self.hide_costs();
+        pkg.tasks = Vec::new();
+        for item in &mut pkg.items {
+            item.note = None;
+            item.details.retain(|d| d.customer_visible);
+        }
+        pkg
+    }
+
     pub fn hide_costs(mut self) -> Self {
         for item in &mut self.items {
             item.unit_cost = None;

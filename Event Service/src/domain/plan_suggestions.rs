@@ -418,7 +418,7 @@ mod tests {
         let now = Utc::now();
         let start = now + Duration::days(30);
         let end = start + Duration::hours(6);
-        let staff = ItemDetail { kind: "staff".into(), name: "Kỹ thuật âm thanh".into(), quantity: Some(2), unit: Some("người".into()) };
+        let staff = ItemDetail { kind: "staff".into(), name: "Kỹ thuật âm thanh".into(), quantity: Some(2), unit: Some("người".into()), customer_visible: false };
         let items = vec![item("Kỹ thuật", "Âm thanh", 8_000_000, vec![staff]), item("Địa điểm", "Hội trường", 1_000_000, vec![]), item("Kỹ thuật", "Ánh sáng", 1_000_000, vec![])];
         let s = suggest_event_plan(Some(&template()), &items, Some(start), Some(end), now);
 
@@ -504,7 +504,7 @@ mod tests {
         let end = start + Duration::hours(5);
         let items = vec![
             item("Tiệc", "Teabreak", 100, vec![]),
-            item("Kỹ thuật", "Âm thanh hội trường", 50, vec![ItemDetail { kind: "equipment".into(), name: "Loa full".into(), quantity: Some(4), unit: Some("chiếc".into()) }]),
+            item("Kỹ thuật", "Âm thanh hội trường", 50, vec![ItemDetail { kind: "equipment".into(), name: "Loa full".into(), quantity: Some(4), unit: Some("chiếc".into()), customer_visible: false }]),
             item("Tiệc", "Teabreak", 20, vec![]),
             item("  ", "Phát sinh", 5, vec![]),
             item("Kỹ thuật", "Vận chuyển, lắp đặt và tháo dỡ sân khấu", 10, vec![]),

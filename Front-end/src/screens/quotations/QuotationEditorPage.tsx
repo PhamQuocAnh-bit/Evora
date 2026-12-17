@@ -16,7 +16,7 @@ import { useApi } from '../../data/api/useApi'
 import { useReloadOnMiss } from '../../data/api/useReloadOnMiss'
 import { quotationBreakdown, quotationCost } from '../../data/selectors'
 import { financeCheck, MARGIN_MIN, packageApi, templateCodeFor, type ApiPackage } from '../../data/api/operations'
-import { itemsFromTemplate, MarginPanel, orderByGroup, QuotationItemsEditor, QuoteAdjustmentsEditor, TemplatePicker, useTemplates } from './QuotationItemsEditor'
+import { itemsFromTemplate, MarginPanel, orderByGroup, QuotationItemsEditor, QuoteAdjustmentsEditor, StaffingNotice, TemplatePicker, useTemplates } from './QuotationItemsEditor'
 import { useCurrentUser, useStore } from '../../data/store'
 import type { Quotation, QuotationItem, QuoteAdjustment, QuoteCharge } from '../../types/models'
 import { date, money, toInputDate, uid } from '../../utils/format'
@@ -295,6 +295,8 @@ function QuotationEditor() {
 
           {api.apiMode && <TemplatePicker templates={templates} eventType={request?.event_type} guests={request?.guest_count ?? 0} hasItems={items.some((i) => i.name.trim() && i.unit_price > 0)}
             onApply={(template) => { setItems(() => itemsFromTemplate(template, request?.guest_count ?? template.base_guests)); setTemplateCode(template.code); toast.success('Đã áp dụng mẫu', `${template.name} – kiểm tra lại số lượng, đơn giá trước khi gửi`) }} />}
+
+          <StaffingNotice items={items} setItems={setItems} guests={request?.guest_count ?? 0} />
 
           <QuotationItemsEditor items={items} setItems={setItems} revisionFor={revisionFor} showCost={api.apiMode} />
 

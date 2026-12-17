@@ -8,10 +8,11 @@ import { useToast } from '../../../components/ui/Toast'
 import { eventApi } from '../../../data/api/endpoints'
 import { Avatar, Card, CardHeader, DescriptionList } from '../../../components/ui/Card'
 import { ROLES } from '../../../constants/roles'
-import { isOverdue, userName } from '../../../data/selectors'
+import { DUE_ROW, dueState, DueTag } from '../../../components/ui/DueTag'
+import { userName } from '../../../data/selectors'
 import { useStore } from '../../../data/store'
 import type { EventRecord } from '../../../types/models'
-import { dateTime, money } from '../../../utils/format'
+import { cn, dateTime, money } from '../../../utils/format'
 import { canBeAssigned } from '../../../constants/roles'
 
 export function OverviewTab({ event, showFinance, canAddMember = false }: { event: EventRecord; showFinance: boolean; canAddMember?: boolean }) {
@@ -78,9 +79,9 @@ export function OverviewTab({ event, showFinance, canAddMember = false }: { even
           {!upcoming.length ? <p className="px-5 py-6 text-sm text-slate-500">Không còn công việc mở.</p> : (
             <ul className="divide-y divide-slate-100">
               {upcoming.map((task) => (
-                <li key={task.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+                <li key={task.id} className={cn('flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-3 text-sm', DUE_ROW[dueState(task)])}>
                   <span className="min-w-0 truncate text-slate-800">{task.title}</span>
-                  <span className={isOverdue(task) ? 'shrink-0 text-xs font-semibold text-red-600' : 'shrink-0 text-xs text-slate-500'}>{new Date(task.due_date).toLocaleDateString('vi-VN')}</span>
+                  <DueTag task={task} className="shrink-0 text-xs" />
                 </li>
               ))}
             </ul>

@@ -19,6 +19,10 @@ import { PortalPayments } from './PortalPayments'
 import { EventReviewPanel } from '../events/EventReview'
 import { EventUpdatesPanel } from '../events/EventUpdates'
 import { closureApi, type ApiTracking } from '../../data/api/closure'
+import { reportApi, type CustomerReport } from '../../data/api/reports'
+import { PdfButton } from '../../pdf/PdfButton'
+import { customerReportPdf } from '../../pdf/reportPdf'
+import { CustomerReportView } from '../events/CustomerReportView'
 
 /** UC-17 / FR-25: khách hàng theo dõi tiến độ từng hạng mục */
 export function PortalEventPage() {
@@ -33,9 +37,11 @@ export function PortalEventPage() {
   // T-502 / UC-17: tiến độ tổng thể trên MỌI công việc (kể cả việc nội bộ), lý do tạm dừng / hủy, phạm vi dịch vụ đã xác nhận
   const [tracking, setTracking] = useState<ApiTracking | null>(null)
   const [trackingFailed, setTrackingFailed] = useState(false)
+  const [report, setReport] = useState<CustomerReport | null>(null)
   useEffect(() => {
     if (!apiMode || !id) return
     closureApi.tracking(id).then((t) => { setTracking(t); setTrackingFailed(false) }).catch(() => setTrackingFailed(true))
+    reportApi.customer(id).then(setReport).catch(() => setReport(null))
   }, [apiMode, id])
 
   const event = visibleEvents(data, user).find((item) => item.id === id)
@@ -96,6 +102,17 @@ export function PortalEventPage() {
           <p className="flex items-center gap-2 font-semibold text-emerald-900"><CheckCircle2 className="size-5" /> Sự kiện đã hoàn tất · {date(event.summary.completed_at)}</p>
           <div className="mt-2 flex text-amber-400">{Array.from({ length: 5 }, (_, i) => <Star key={i} className={cn('size-5', i < event.summary!.rating && 'fill-current')} />)}</div>
           <p className="mt-3 text-sm text-slate-700">{event.summary.result}</p>
+        </section>
+      )}
+
+      {/* Báo cáo cho khách: xem được cả trong lúc triển khai (kết quả đã công bố + thanh toán); lời tổng kết hiện sau khi duyệt */}
+      {report && (report.approved || report.outputs.length > 0) && (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold text-slate-900">{report.approved ? 'Báo cáo tổng kết' : 'Kết quả đến hiện tại'}</h2>
+            <PdfButton size="sm" make={() => customerReportPdf(event, report, manager?.full_name ?? 'Evora')}>Tải báo cáo PDF</PdfButton>
+          </div>
+          <CustomerReportView report={report} />
         </section>
       )}
 

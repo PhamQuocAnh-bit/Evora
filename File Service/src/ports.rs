@@ -105,6 +105,8 @@ pub trait FileRepository: Send + Sync {
     async fn mark_rejected(&self, id: Uuid, reason: &str) -> Result<bool, FileError>;
     /// `active` → `deleted` (xóa mềm; object giữ theo chính sách lưu trữ)
     async fn soft_delete(&self, id: Uuid) -> Result<bool, FileError>;
+    /// Đánh dấu tệp của báo cáo công việc cho khách xem; false khi tệp không thuộc loại chia sẻ được (hóa đơn, chứng từ chi)
+    async fn set_customer_visible(&self, id: Uuid, visible: bool) -> Result<bool, FileError>;
     async fn list_for_entity(&self, entity_type: EntityType, entity_id: Uuid, customer_only: bool) -> Result<Vec<FileView>, FileError>;
     /// T-304: số tệp `active` gắn với một đối tượng, theo loại chứng từ (NULL ⇒ "other")
     async fn count_active(&self, entity_type: EntityType, entity_id: Uuid) -> Result<Vec<(String, i64)>, FileError>;

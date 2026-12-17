@@ -4,7 +4,8 @@ import type { ApiCost, CostStatus } from './contracts'
 import { http } from './http'
 
 export type DetailKind = 'setup' | 'staff' | 'material' | 'equipment'
-export interface ItemDetail { kind: DetailKind; name: string; quantity?: number | null; unit?: string | null }
+/** customer_visible: chỉ dòng được đánh dấu mới hiện cho khách (máy chủ lọc) */
+export interface ItemDetail { kind: DetailKind; name: string; quantity?: number | null; unit?: string | null; customer_visible?: boolean }
 export const DETAIL_KIND: Record<DetailKind, string> = { setup: 'Setup', staff: 'Nhân sự', material: 'Vật tư', equipment: 'Thiết bị' }
 
 export type QuantityMode = 'fixed' | 'per_guest' | 'per_10_guests' | 'per_50_guests'

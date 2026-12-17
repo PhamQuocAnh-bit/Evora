@@ -158,6 +158,7 @@ pub(super) fn task_row(r: PgRow) -> EventTask {
         progress_percent: r.get("progress_percent"),
         status,
         is_customer_visible: r.get("is_customer_visible"),
+        customer_output: r.try_get("customer_output").unwrap_or_default(),
         // Chỉ có khi truy vấn kèm danh sách người thực hiện (list_tasks)
         assignee_ids: r.try_get::<Vec<Uuid>, _>("assignee_ids").unwrap_or_default(),
         created_by: r.get("created_by"),

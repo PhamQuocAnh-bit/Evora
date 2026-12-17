@@ -9,15 +9,18 @@ import { useToast } from '../../components/ui/Toast'
 import { COST_CATEGORIES, PRIORITY, SEVERITY, TASK_STATUS } from '../../constants/status'
 import { eventApi } from '../../data/api/endpoints'
 import { useApi } from '../../data/api/useApi'
-import { isOverdue, userName } from '../../data/selectors'
+import { userName } from '../../data/selectors'
 import { TaskCostPanel, TaskNotesPanel } from './TaskNotes'
 import { can, PERM } from '../../app/permissions'
 import { useCurrentUser, useStore } from '../../data/store'
 import { ApiTaskWork } from './ApiTaskWork'
+import { TaskEstimatePanel } from './TaskEstimatePanel'
+import { CustomerTaskOutput } from './TaskOutputPanel'
+import { DueTag } from '../../components/ui/DueTag'
 import { TaskComments } from './TaskComments'
 import { TaskLayout, TaskProps, type TaskProp } from './TaskLayout'
 import type { EventTask, IssueSeverity, TaskEvidence, TaskStatus } from '../../types/models'
-import { cn, date, money, relative, uid } from '../../utils/format'
+import { date, money, relative, uid } from '../../utils/format'
 
 type Panel = null | 'cost' | 'issue'
 const FILE_ICON = { IMAGE: <FileImage className="size-4 text-sky-500" />, PDF: <FileText className="size-4 text-red-500" />, EXCEL: <FileSpreadsheet className="size-4 text-emerald-600" /> }
@@ -134,7 +137,7 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
     { label: 'Người thực hiện', value: task.assignee_ids.length ? <span className="flex flex-col items-end gap-1">{task.assignee_ids.map((id) => <span key={id} className="flex items-center gap-1.5"><Avatar name={userName(data, id)} size="sm" /><span className="text-xs">{userName(data, id)}</span></span>)}</span> : <span className="text-slate-500">Chưa giao</span> },
     { label: 'Ưu tiên', value: <Badge tone={PRIORITY[task.priority].tone}>{PRIORITY[task.priority].label}</Badge> },
     { label: 'Bắt đầu', value: date(task.start_date) },
-    { label: 'Hạn hoàn thành', value: <span className={cn(isOverdue(task) && 'text-red-600')}>{date(task.due_date)}{isOverdue(task) && <span className="block text-xs">Trễ hạn</span>}</span> },
+    { label: 'Hạn hoàn thành', value: <DueTag task={task} className="justify-end" /> },
   ]
   const comments = (
         <section>
@@ -182,7 +185,7 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
         {api.apiMode && isCustomer ? (
           // Khách hàng: trạng thái, thời gian, tiến độ và góp ý – không có thao tác, lịch sử hay chi phí nội bộ
           <TaskLayout aside={<TaskProps items={[...baseProps.filter((p) => ['Trạng thái', 'Bắt đầu', 'Hạn hoàn thành'].includes(p.label)), { label: 'Tiến độ', value: `${task.progress}%` }]} />} main={<>
-            {task.description && <p className="whitespace-pre-line rounded-lg bg-slate-50 p-4 text-sm text-slate-700">{task.description}</p>}
+            <CustomerTaskOutput key={`output-${task.id}`} taskId={task.id} />
             <TaskComments key={task.id} taskId={task.id} />
           </>} />
         ) : teammateTask ? (
@@ -197,6 +200,7 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
               <TaskComments key={`comments-${task.id}`} taskId={task.id} />
               {!isCustomer && <>
           {/* GĐ6: chi phí thực tế của gói + ghi chú lưu vết (thay đổi, vấn đề, cần xác nhận) – cả đội cùng thấy */}
+          <TaskEstimatePanel key={`estimate-${task.id}`} taskId={task.id} canPropose={(task.assignee_ids.includes(user.id) || isOwner || can(user, PERM.EVENT_SUPERVISE)) && task.status !== 'DONE' && !['COMPLETED', 'CANCELLED'].includes(event.status)} />
           <TaskCostPanel key={`cost-${task.id}`} taskId={task.id} canRecord={(task.assignee_ids.includes(user.id) || isOwner || can(user, PERM.EVENT_SUPERVISE)) && event.status !== 'CANCELLED'} canReview={isOwner || can(user, PERM.EVENT_SUPERVISE)} />
           <TaskNotesPanel key={`notes-${task.id}`} taskId={task.id} eventId={task.event_id} canResolveAll={isOwner || can(user, PERM.EVENT_SUPERVISE)} />
               </>}

@@ -15,6 +15,7 @@ fn task(phase: Option<Uuid>, status: TaskStatus, progress: i16, overdue: bool) -
         progress_percent: progress,
         status,
         is_customer_visible: false,
+        customer_output: None,
         assignee_ids: vec![],
         created_by: Uuid::nil(),
         created_at: now,

@@ -239,6 +239,8 @@ mod payments;
 pub use payments::*;
 mod closure;
 pub use closure::*;
+mod event_reports;
+pub use event_reports::*;
 mod task_comments;
 pub use task_comments::*;
 

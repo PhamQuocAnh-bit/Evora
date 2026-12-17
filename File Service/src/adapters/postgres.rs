@@ -136,6 +136,19 @@ impl FileRepository for PgFileRepository {
         Ok(result.rows_affected() == 1)
     }
 
+    async fn set_customer_visible(&self, id: Uuid, visible: bool) -> Result<bool, FileError> {
+        let result = sqlx::query(
+            "UPDATE file_attachments SET is_customer_visible = $2 WHERE file_id = $1 AND entity_type = 'task_progress'
+             AND ($2 = false OR COALESCE(document_type, 'other') NOT IN ('invoice', 'receipt'))",
+        )
+        .bind(id)
+        .bind(visible)
+        .execute(&self.pool)
+        .await
+        .map_err(db)?;
+        Ok(result.rows_affected() > 0)
+    }
+
     async fn list_for_entity(&self, entity_type: EntityType, entity_id: Uuid, customer_only: bool) -> Result<Vec<FileView>, FileError> {
         let rows = sqlx::query(
             "SELECT f.id, f.original_name, f.mime_type, f.file_kind, f.size_bytes, f.status, a.document_type, a.title,
