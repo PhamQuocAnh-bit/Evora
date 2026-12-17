@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { CheckCircle2, PartyPopper } from 'lucide-react'
+import { Link } from 'react-router'
 import { BRAND } from '../../constants/brand'
 import { AuroraBackground } from '../portal/Visuals'
 import { Logo } from './Logo'
@@ -18,7 +19,7 @@ export function AuthLayout({ title, description, children, footer }: { title: st
             {footer && <div className="mt-8 text-center text-sm text-slate-500">{footer}</div>}
           </div>
         </div>
-        <p className="text-xs text-slate-500">© {new Date().getFullYear()} {BRAND.name} · Bảo mật · Điều khoản</p>
+        <p className="text-xs text-slate-500">© {new Date().getFullYear()} {BRAND.name} · <Link to="/chinh-sach-bao-mat" className="hover:text-ink-900 hover:underline">Bảo mật</Link> · <Link to="/dieu-khoan" className="hover:text-ink-900 hover:underline">Điều khoản</Link></p>
       </div>
 
       <div className="relative hidden overflow-hidden bg-ink-950 lg:block">

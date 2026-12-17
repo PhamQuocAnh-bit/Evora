@@ -105,7 +105,7 @@ export function PublicLayout() {
             </ul>
           </div>
         </div>
-        <div className="border-t border-white/5 py-5 text-center text-xs">© {new Date().getFullYear()} Evora. Đồ án tốt nghiệp – PTIT.</div>
+        <div className="border-t border-white/5 py-5 text-center text-xs">© {new Date().getFullYear()} Evora. Đồ án tốt nghiệp – PTIT. · <Link to="/chinh-sach-bao-mat" className="hover:text-white">Chính sách bảo mật</Link> · <Link to="/dieu-khoan" className="hover:text-white">Điều khoản</Link></div>
       </footer>
     </div>
   )

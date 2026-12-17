@@ -32,6 +32,22 @@ function loadScript() {
   return loading
 }
 
+// Google có thể báo "popup_closed" khi cửa sổ vẫn mở (Cross-Origin-Opener-Policy) hoặc ngay trước khi token về.
+// Chỉ coi là đã đóng khi trang này được focus lại liên tục 4 giây mà vẫn chưa có token (tối đa 2 phút)
+function waitForLateToken(giveUp: () => void) {
+  const startedAt = Date.now()
+  let focusedSince = 0
+  const timer = window.setInterval(() => {
+    const now = Date.now()
+    if (!document.hasFocus()) focusedSince = 0
+    else focusedSince ||= now
+    if ((focusedSince && now - focusedSince >= 4_000) || now - startedAt >= 120_000) {
+      window.clearInterval(timer)
+      giveUp()
+    }
+  }, 250)
+}
+
 export async function signInWithGoogle(): Promise<GoogleProfile> {
   if (!CLIENT_ID) throw new Error('Chưa cấu hình VITE_GOOGLE_CLIENT_ID.')
   await loadScript()
@@ -40,7 +56,10 @@ export async function signInWithGoogle(): Promise<GoogleProfile> {
       client_id: CLIENT_ID,
       scope: 'openid email profile',
       callback: (response) => (response.access_token ? resolve(response.access_token) : reject(new Error(response.error_description || 'Đăng nhập Google bị hủy.'))),
-      error_callback: (error) => reject(new Error(error.type === 'popup_closed' ? 'Bạn đã đóng cửa sổ đăng nhập Google.' : 'Đăng nhập Google không thành công.')),
+      error_callback: (error) => {
+        if (error.type === 'popup_closed') waitForLateToken(() => reject(new Error('Bạn đã đóng cửa sổ đăng nhập Google.')))
+        else reject(new Error('Đăng nhập Google không thành công.'))
+      },
     })
     client.requestAccessToken()
   })
