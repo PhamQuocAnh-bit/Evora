@@ -21,7 +21,7 @@ const root = join(here, '../..')
 const SUITES = [
   ['phase1 (GĐ1 UC-01..04)', 'scripts/e2e/phase1.mjs', 29, 0],
   ['phase2 (GĐ2 UC-05..07 + T-004)', 'scripts/e2e/phase2.mjs', 50, 0],
-  ['phase3 (GĐ3 UC-08 + UC-09 + Team, tiền nhiệm)', 'scripts/e2e/phase3.mjs', 66, 0],
+  ['phase3 (GĐ3 UC-08 + UC-09 + Team, tiền nhiệm)', 'scripts/e2e/phase3.mjs', 73, 0],
   ['api-test (tích hợp Identity+Event)', 'scripts/api-test.mjs', 50, 65_000],
   ['staffing (phân công trong kế hoạch)', 'scripts/e2e/staffing.mjs', 33, 65_000],
   ['packages (gói sự kiện cố định)', 'scripts/e2e/packages.mjs', 57, 65_000],
@@ -30,10 +30,11 @@ const SUITES = [
   ['related (T-705 phạm vi dữ liệu gom)', 'scripts/e2e/related.mjs', 58, 65_000],
   ['operations (GĐ6 T-800 + T-308/T-403)', 'scripts/e2e/operations.mjs', 106, 65_000],
   ['reports (T-701 báo cáo tổng quan)', 'scripts/e2e/reports.mjs', 46, 65_000],
+  ['lifecycle (danh sách Sự kiện theo giai đoạn + lịch sử từng sự kiện)', 'scripts/e2e/lifecycle.mjs', 42, 0],
 ]
 // files.mjs (T-300, tự dọn) khi File Service 8084 đang chạy
 const fileUp = await fetch('http://127.0.0.1:8084/health').then((r) => r.ok, () => false)
-if (fileUp) SUITES.push(['tasks-progress (UC-11/12 T-304/T-305)', 'scripts/e2e/tasks-progress.mjs', 153, 65_000], ['files (T-300 File Service)', 'scripts/e2e/files.mjs', 31, 65_000], ['costs (T-401 UC-13 dự toán & chi phí)', 'scripts/e2e/costs.mjs', 51, 65_000], ['payments (T-402 UC-14 thanh toán)', 'scripts/e2e/payments.mjs', 60, 65_000])
+if (fileUp) SUITES.push(['tasks-progress (UC-11/12 T-304/T-305)', 'scripts/e2e/tasks-progress.mjs', 163, 65_000], ['files (T-300 File Service)', 'scripts/e2e/files.mjs', 31, 65_000], ['costs (T-401 UC-13 dự toán & chi phí)', 'scripts/e2e/costs.mjs', 51, 65_000], ['payments (T-402 UC-14 thanh toán)', 'scripts/e2e/payments.mjs', 60, 65_000])
 else console.log('ℹ File Service 8084 không chạy – bỏ qua bộ files')
 // notifications.mjs (T-310, tự dọn) khi Notification Service 8085 đang chạy
 const notificationUp = await fetch('http://127.0.0.1:8085/health').then((r) => r.ok, () => false)
@@ -41,6 +42,7 @@ if (notificationUp) SUITES.push(['notifications (T-310 Notification + outbox)', 
 else console.log('ℹ Notification Service 8085 không chạy – bỏ qua bộ notifications')
 // closure.mjs (T-501) cần File (minh chứng hoàn thành việc) + Notification (kiểm người nhận thông báo)
 if (fileUp && notificationUp) SUITES.push(['closure (T-501 UC-16..18)', 'scripts/e2e/closure.mjs', 46, 65_000])
+if (fileUp && notificationUp) SUITES.push(['task-comments (khách góp ý công việc)', 'scripts/e2e/task-comments.mjs', 47, 65_000])
 // directory chạy CUỐI: bộ này đăng ký bù tới 55 khách, làm cạn giới hạn register (60 lần/10 phút) của các bộ sau (21/11 PM)
 SUITES.push(['directory (T-005 danh bạ)', 'scripts/e2e/directory.mjs', 16, 65_000])
 

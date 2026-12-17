@@ -8,10 +8,11 @@ import { useCurrentUser, useStore } from '../../data/store'
 import { dateTime } from '../../utils/format'
 import { TaskHistory } from './TaskHistory'
 import { TaskManagerPanel } from './TaskManagerPanel'
+import { TaskReview } from './TaskReview'
 import { TaskStaffPanel } from './TaskStaffPanel'
 import { TaskChecklist } from './TaskChecklist'
 import { TaskLayout, TaskProps, type TaskProp } from './TaskLayout'
-import { submittedReport, useTaskWork } from './useTaskWork'
+import { useTaskWork } from './useTaskWork'
 
 /**
  * Chế độ API (T-306): thân ngăn chi tiết công việc – UC-11 (nhân viên được giao) + UC-12 (QLSK phụ trách / Quản lý).
@@ -39,6 +40,7 @@ export function ApiTaskWork({ taskId, baseProps = [], description, extras }: { t
       <TaskProps items={[...baseProps, { label: 'Tiến độ', value: <span className="block w-28"><Progress value={detail.progress_percent} size="sm" showLabel /></span> }]} />
       <TaskProps title="Mốc thực hiện" items={[
         { label: 'Bắt đầu làm', value: detail.started_at ? dateTime(detail.started_at) : '—' },
+        { label: 'Minh chứng', value: detail.requires_evidence === false ? 'Không cần' : 'Cần khi hoàn thành' },
         { label: 'Gửi xác nhận', value: detail.submitted_at ? dateTime(detail.submitted_at) : '—' },
         { label: 'Hoàn thành', value: detail.confirmed_at ? <>{dateTime(detail.confirmed_at)}<span className="block text-xs font-normal text-slate-500">{userName(data, detail.confirmed_by ?? undefined)}</span></> : '—' },
       ]} />
@@ -49,7 +51,6 @@ export function ApiTaskWork({ taskId, baseProps = [], description, extras }: { t
     <>
       {detail.display_status === 'overdue' && <Alert tone="red">Công việc đã quá thời hạn và chưa hoàn thành.</Alert>}
       {!eventActive && detail.status !== 'done' && <Alert tone="amber">Sự kiện chưa ở giai đoạn thực hiện (chưa hoàn tất phân công, tạm dừng hoặc đã kết thúc) – chưa thao tác được.</Alert>}
-      {detail.status === 'pending_review' && isAssignee && !canReview && <Alert tone="amber">Đã gửi xác nhận – đang chờ Quản lý sự kiện kiểm tra kết quả và minh chứng.</Alert>}
       {description && <p className="whitespace-pre-line rounded-lg bg-slate-50 p-4 text-sm text-slate-700">{description}</p>}
 
       {/* Checklist riêng của người được giao – đặt trên cùng như danh sách việc cần làm */}
@@ -59,8 +60,9 @@ export function ApiTaskWork({ taskId, baseProps = [], description, extras }: { t
       )}
       {canReview && eventActive && (
         // key theo người đang thực hiện: sau khi phân công lại, ô "Người đang thực hiện" lấy lại mặc định đúng (Tester T-306 MINOR b)
-        <TaskManagerPanel key={detail.assignee_ids.join(',')} detail={detail} submitted={submittedReport(work.updates)} files={work.files} filesError={work.filesError} onChanged={refresh} />
+        <TaskManagerPanel key={detail.assignee_ids.join(',')} detail={detail} onChanged={refresh} />
       )}
+      <TaskReview key={`review-${detail.status}`} detail={detail} updates={work.updates} files={work.files} filesError={work.filesError} canReview={canReview && eventActive} onChanged={refresh} />
       {extras}
 
       {/* Lịch sử thu gọn mặc định – mở khi cần tra cứu */}

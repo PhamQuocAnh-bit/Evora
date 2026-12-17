@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router'
 import { CalendarRange, CornerDownLeft, FileText, Inbox, Search } from 'lucide-react'
 import { navFor } from '../../app/navigation'
+import { can, PERM } from '../../app/permissions'
 import { useCurrentUser, useStore } from '../../data/store'
 import { latestQuotations, visibleEvents, visibleQuotations, visibleRequests } from '../../data/selectors'
 import { cn, normalize } from '../../utils/format'
@@ -31,7 +32,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     const pages: Result[] = navFor(user).flatMap((group) => group.items)
       .filter((item) => match(item.label))
       .map((item) => ({ id: item.to, group: 'Trang', title: item.label, subtitle: 'Đi tới trang', to: item.to, icon: item.icon }))
-    const canSeeRequests = navFor(user).some((group) => group.items.some((item) => item.to === '/app/requests'))
+    const canSeeRequests = can(user, PERM.REQUEST_VIEW_ALL)
     const requests: Result[] = canSeeRequests ? visibleRequests(data, user)
       .filter((item) => match(item.code, item.requester_name, item.event_type))
       .slice(0, 5)
@@ -40,7 +41,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       .filter((item) => match(item.event_code, item.name, item.location))
       .slice(0, 5)
       .map((item) => ({ id: item.id, group: 'Sự kiện', title: item.name, subtitle: `${item.event_code} · ${item.location}`, to: `/app/events/${item.id}`, icon: <CalendarRange /> }))
-    const canSeeQuotes = navFor(user).some((group) => group.items.some((item) => item.to === '/app/quotations'))
+    const canSeeQuotes = can(user, [PERM.REQUEST_VIEW_ALL, PERM.QUOTATION_MANAGE])
     const quotes: Result[] = canSeeQuotes ? latestQuotations(visibleQuotations(data, user))
       .filter((item) => match(item.quotation_code))
       .slice(0, 4)

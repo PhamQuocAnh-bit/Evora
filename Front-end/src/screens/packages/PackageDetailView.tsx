@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { CalendarClock, Clock, ListChecks, Pencil, Receipt, Users, Wallet } from 'lucide-react'
+import { Clock, ListChecks, Pencil, Receipt, Users, Wallet } from 'lucide-react'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
@@ -8,13 +8,10 @@ import { Tabs } from '../../components/ui/Tabs'
 import { DETAIL_KIND, type ApiPackage } from '../../data/api/operations'
 import { quotationGroups } from '../../data/selectors'
 import { money, num } from '../../utils/format'
+import { PackageTaskTable } from './PackageTaskTable'
 import { durationLabel } from './packageUtils'
 
 type Tab = 'quote' | 'tasks'
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII']
-const PRIORITY: Record<string, { label: string; tone: 'red' | 'amber' | 'gray' }> = { high: { label: 'Cao', tone: 'red' }, medium: { label: 'Trung bình', tone: 'amber' }, low: { label: 'Thấp', tone: 'gray' } }
-const RESOURCE: Record<string, string> = { personnel: 'Nhân sự', equipment: 'Thiết bị', vendor: 'Nhà cung cấp', venue: 'Địa điểm', other: 'Khác' }
-const when = (d: number) => (d === 0 ? 'Ngày tổ chức' : d < 0 ? `${-d} ngày trước` : `${d} ngày sau`)
 
 /** Xem gói: thông tin gói + báo giá chi tiết + công việc. Quản lý bấm "Chỉnh sửa" để mở form soạn. */
 export function PackageDetailView({ pkg, onEdit }: { pkg: ApiPackage; onEdit?: () => void }) {
@@ -24,7 +21,6 @@ export function PackageDetailView({ pkg, onEdit }: { pkg: ApiPackage; onEdit?: (
   const subtotal = groups.reduce((sum, g) => sum + g.total, 0)
   const showCost = items.some((i) => i.unit_cost !== undefined)
   const cost = items.reduce((sum, i) => sum + i.quantity * i.days * (i.unit_cost ?? 0), 0)
-  const phases = [...new Set(pkg.tasks.map((t) => t.phase_name))]
 
   return (
     <>
@@ -77,13 +73,13 @@ export function PackageDetailView({ pkg, onEdit }: { pkg: ApiPackage; onEdit?: (
               {groups.map((g, gi) => (
                 <tbody key={g.name} className="divide-y divide-slate-100">
                   <tr className="bg-brand-50/40">
-                    <td className="px-4 py-2 text-xs font-bold text-brand-700">{ROMAN[gi] ?? gi + 1}</td>
+                    <td className="px-4 py-2 text-xs font-bold text-brand-700">{gi + 1}</td>
                     <td colSpan={showCost ? 6 : 5} className="py-2 text-xs font-semibold tracking-wide text-slate-700 uppercase">{g.name}</td>
                     <td className="px-4 py-2 text-right text-xs font-semibold text-slate-800 tabular-nums">{num(g.total)}</td>
                   </tr>
                   {g.items.map((i, index) => (
                     <tr key={`${g.name}-${index}`} className="align-top">
-                      <td className="self-start py-3 pr-2 pl-8 text-slate-500">{index + 1}</td>
+                      <td className="self-start py-3 pr-2 pl-4 text-slate-500 tabular-nums">{gi + 1}.{index + 1}</td>
                       <td className="stack-main py-3 pr-3 pl-5">
                         <p className="font-medium text-slate-900">{i.item_name}</p>
                         {i.description && <p className="mt-0.5 text-xs text-slate-500">{i.description}</p>}
@@ -115,39 +111,9 @@ export function PackageDetailView({ pkg, onEdit }: { pkg: ApiPackage; onEdit?: (
       )}
 
       {tab === 'tasks' && (
-        <div className="mt-4 space-y-4">
-          {phases.map((phase, pi) => {
-            const tasks = pkg.tasks.filter((t) => t.phase_name === phase)
-            return (
-              <Card key={phase} className="overflow-hidden">
-                <div className="flex items-center gap-2 border-b border-slate-100 bg-slate-50/70 px-5 py-3">
-                  <span className="flex size-6 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold text-white">{pi + 1}</span>
-                  <p className="font-semibold text-slate-900">{phase}</p>
-                  <span className="text-xs text-slate-500">· {tasks.length} công việc</span>
-                </div>
-                <ul className="divide-y divide-slate-100">
-                  {tasks.map((t, ti) => (
-                    <li key={t.id ?? ti} className="grid gap-2 px-5 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_200px]">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-medium text-slate-900">{t.title}</p>
-                          <Badge tone={PRIORITY[t.priority]?.tone ?? 'gray'} dot={false}>{PRIORITY[t.priority]?.label ?? t.priority}</Badge>
-                        </div>
-                        {t.deliverable && <p className="mt-1 text-xs text-slate-600">Bàn giao: {t.deliverable}</p>}
-                        {t.planned_resources.length > 0 && <p className="mt-0.5 text-xs text-slate-500">Nguồn lực: {t.planned_resources.map((r) => `${RESOURCE[r.type] ?? r.type} – ${r.name} (${r.quantity} ${r.unit})`).join(' · ')}</p>}
-                      </div>
-                      <div className="flex items-start gap-1.5 text-xs text-slate-600 sm:justify-end">
-                        <CalendarClock className="mt-0.5 size-3.5 shrink-0 text-slate-400" />
-                        <span>{t.start_offset_days === t.due_offset_days ? when(t.start_offset_days) : `${when(t.start_offset_days)} → ${when(t.due_offset_days)}`}{t.estimated_hours ? ` · ~${t.estimated_hours} giờ` : ''}</span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-            )
-          })}
-          {!phases.length && <Card className="p-6 text-center text-sm text-slate-500">Gói chưa có công việc soạn sẵn.</Card>}
-          <p className="text-xs text-slate-500">Mốc thời gian tính theo ngày tổ chức; khi lập kế hoạch cho sự kiện, hệ thống quy đổi thành ngày cụ thể.</p>
+        <div className="mt-4 space-y-3">
+          <PackageTaskTable pkg={pkg} />
+          <p className="text-xs text-slate-500">Công việc đánh số theo đúng các mục báo giá. Mốc thời gian tính theo ngày tổ chức; khi lập kế hoạch cho sự kiện, hệ thống quy đổi thành ngày cụ thể.</p>
         </div>
       )}
     </>

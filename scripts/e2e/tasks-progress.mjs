@@ -74,7 +74,7 @@ const resource = [{ type: 'personnel', name: 'Kỹ thuật', quantity: 2, unit: 
 const phase = { key: 'p1', name: 'Chuẩn bị', planned_start_at: day(1), planned_end_at: day(40), objective: 'Dàn dựng', note: null }
 const task = (title, visible) => ({ id: null, phase_key: 'p1', title, description: 'Yêu cầu: hoàn tất trước tổng duyệt', planned_start_at: day(2), due_date: day(30), priority: 'high', is_customer_visible: visible, planned_resources: resource })
 const team = [{ user_id: sub(staff) }, { user_id: sub(staff2) }]
-const plan = await call(E('/plan'), 'PUT', { summary: 'KH hội thảo', team, phases: [phase], tasks: [{ ...task('Âm thanh', true), lead_id: sub(staff) }, { ...task('Hậu cần nội bộ', false), lead_id: sub(staff2) }] }, emA.token)
+const plan = await call(E('/plan'), 'PUT', { summary: 'KH hội thảo', team, phases: [phase], tasks: [{ ...task('Âm thanh', true), quotation_item_id: q.items[0].id, lead_id: sub(staff) }, { ...task('Hậu cần nội bộ', false), lead_id: sub(staff2), requires_evidence: false }] }, emA.token)
 // Lấy theo tên: thứ tự trả về không cố định khi hai việc cùng thời hạn
 const [t1, t2] = ['Âm thanh', 'Hậu cần nội bộ'].map((title) => plan.data.tasks.find((t) => t.title === title).id)
 await call(E('/plan/submit'), 'POST', null, emA.token)
@@ -226,11 +226,11 @@ check('B16/Q2: overall_percent = trung bình progress (t1=100, t2=0) = 50', prog
 check('B16: done = 1, task_count = 2', `${prog1?.done}/${prog1?.task_count}`, '1/2')
 
 // 7a. Nhắc nhở (t2 assigned)
-const n4 = (await notes(staff2)).length
+const n4 = await noteIds(staff2)
 check('7a: nhân viên gửi nhắc nhở → 404', (await call(T(t2, '/reminders'), 'POST', { note: 'x' }, staff)).status, 404)
 check('7a: QLSK không phụ trách nhắc → 404', (await call(T(t2, '/reminders'), 'POST', { note: 'x' }, emB.token)).status, 404)
 check('7a5: QLSK nhắc t2 → 2xx', (await call(T(t2, '/reminders'), 'POST', { note: 'Sắp tới hạn' }, emA.token)).status < 300, true)
-check('7a6: nhân viên 2 nhận thông báo nhắc nhở', (await notes(staff2)).length > n4, true)
+check('7a6: nhân viên 2 nhận thông báo nhắc nhở', await hasNew(staff2, n4), true)
 check('7a6: lịch sử kind=remind', ((await call(T(t2, '/updates'), 'GET', null, emA.token)).data ?? []).some((u) => u.kind === 'remind'), true)
 
 // 7b. Trễ hạn (tính khi đọc + job 5 phút) – đẩy hạn t2 về quá khứ trong DB
@@ -249,7 +249,7 @@ check('7b5: nhân viên tự gia hạn → 404', (await call(T(t2, '/due-date'),
 check('7b5: gia hạn → 2xx', (await call(T(t2, '/due-date'), 'PUT', { due_date: day(5), reason: 'NCC giao trễ' }, emA.token)).status < 300, true)
 check('…hết trễ hạn (is_overdue=false)', (await call(T(t2), 'GET', null, emA.token)).data?.is_overdue, false)
 // 7b5. Phân công lại (Q4)
-const n5 = { old: (await notes(staff2)).length, nw: await noteIds(staff) }
+const n5 = { old: await noteIds(staff2), nw: await noteIds(staff) }
 const ra = (body, tk = emA.token) => call(T(t2, '/reassign'), 'POST', body, tk)
 check('Phân công lại thiếu lý do → 422', (await ra({ from_user_id: sub(staff2), to_user_id: sub(staff) })).status, 422)
 check('Phân công lại cho QLSK khác (không phải event_staff) → 422', (await ra({ from_user_id: sub(staff2), to_user_id: emB.id, reason: 'x' })).status, 422)
@@ -259,7 +259,7 @@ check('Nhân viên tự phân công lại → 404', (await ra({ from_user_id: su
 const old2 = await call(T(t2, '/checklist'), 'POST', { content: 'Việc của người cũ' }, staff2)
 check('Phân công lại t2: nhân viên 2 → nhân viên 1', (await ra({ from_user_id: sub(staff2), to_user_id: sub(staff), reason: 'Phân công lại do trễ' })).status < 300, true)
 check('…người mới nhận thông báo', await hasNew(staff, n5.nw), true)
-check('…người cũ nhận thông báo', (await notes(staff2)).length > n5.old, true)
+check('…người cũ nhận thông báo', await hasNew(staff2, n5.old), true)
 check('…người cũ không còn thấy t2 trong /tasks/mine', ((await call(`${EV}/tasks/mine`, 'GET', null, staff2)).data ?? []).some((t) => t.id === t2), false)
 check('7b6: lịch sử có extend + reassign kèm lý do', ((await call(T(t2, '/updates'), 'GET', null, emA.token)).data ?? []).filter((u) => ['extend', 'reassign'].includes(u.kind)).length >= 2, true)
 check('Phân công lại công việc done (t1) → 409', (await call(T(t1, '/reassign'), 'POST', { from_user_id: sub(staff), to_user_id: sub(staff2), reason: 'x' }, emA.token)).status, 409)
@@ -321,6 +321,20 @@ check('Nội bộ vẫn thấy ghi chú kế hoạch', ((await call(E('/tasks'),
 check('Tạm dừng sự kiện', (await call(E('/status'), 'PUT', { status: 'paused', note: 'Kiểm thử' }, manager)).data?.status, 'paused')
 check('Sự kiện tạm dừng: sửa checklist → 422', (await call(CL(own.data.id), 'PATCH', { is_done: false }, staff)).status, 422)
 check('Sự kiện tạm dừng: xóa checklist → 422', (await call(CL(own.data.id), 'DELETE', null, staff)).status, 422)
+check('Tiếp tục sự kiện', (await call(E('/status'), 'PUT', { status: 'in_progress', note: 'Kiểm thử' }, manager)).data?.status, 'in_progress')
+
+// ================= 13/12/2026: có việc cần minh chứng, có việc không =================
+const flag = async (id) => (await call(T(id), 'GET', null, emA.token)).data?.requires_evidence
+check('Không khai báo → mặc định cần minh chứng', await flag(t1), true)
+check('QLSK chọn không cần minh chứng → lưu đúng', await flag(t2), false)
+await call(T(t2, '/start'), 'POST', {}, staff)
+check('Việc không cần minh chứng: thiếu kết quả vẫn → 422', (await call(T(t2, '/submit-completion'), 'POST', { result: ' ' }, staff)).status, 422)
+check('Việc không cần minh chứng: gửi chỉ với kết quả → pending_review', (await call(T(t2, '/submit-completion'), 'POST', { result: 'Đã chuẩn bị xong' }, staff)).data?.status, 'pending_review')
+check('…kết quả nằm trong báo cáo để quản lý xem', ((await call(T(t2, '/updates'), 'GET', null, emA.token)).data ?? []).find((u) => u.kind === 'report')?.result, 'Đã chuẩn bị xong')
+check('Quản lý đánh giá CHƯA hoàn thành → in_progress', (await call(T(t2, '/review'), 'POST', { decision: 'request_revision', note: 'Thiếu nước uống' }, emA.token)).data?.status, 'in_progress')
+check('Nhân viên gửi lại → pending_review', (await call(T(t2, '/submit-completion'), 'POST', { result: 'Đã bổ sung nước uống' }, staff)).data?.status, 'pending_review')
+check('Nhân viên không tự đánh giá được → 404', (await call(T(t2, '/review'), 'POST', { decision: 'approve' }, staff)).status, 404)
+check('Quản lý đánh giá hoàn thành (không cần tệp) → done', (await call(T(t2, '/review'), 'POST', { decision: 'approve', note: 'Tốt' }, emA.token)).data?.status, 'done')
 
 console.log(`\n${results.filter(Boolean).length}/${results.length} ca đạt`)
 if (results.some((r) => !r)) process.exit(1)

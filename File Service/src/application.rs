@@ -107,7 +107,8 @@ impl FileUseCases {
         if input.customer_visible == Some(true) && !is_customer && !access.can_share_with_customer {
             return Err(FileError::Forbidden);
         }
-        let is_customer_visible = is_customer || input.customer_visible.unwrap_or(false);
+        // Tệp trong góp ý công việc luôn hiển thị cho cả hai bên
+        let is_customer_visible = is_customer || entity_type == EntityType::TaskComment || input.customer_visible.unwrap_or(false);
 
         let id = Uuid::new_v4();
         let extension = name.rsplit_once('.').map(|(_, ext)| ext.to_ascii_lowercase()).unwrap_or_default();

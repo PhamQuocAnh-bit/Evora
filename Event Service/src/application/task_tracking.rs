@@ -48,7 +48,7 @@ impl EventUseCases {
         }
         let note = task_review_note(&input)?;
         let approve = input.decision == TaskReviewDecision::Approve;
-        if approve {
+        if approve && detail.task.requires_evidence {
             // 10a: phải xem được kết quả + minh chứng mới xác nhận – không hỏi được File ⇒ 503, giữ pending_review
             let report = self.repository.latest_task_report(id).await?.ok_or_else(|| EventError::Validation("Công việc chưa có báo cáo kết quả kèm minh chứng".into()))?;
             if self.evidence.evidence_count(report).await? < 1 {

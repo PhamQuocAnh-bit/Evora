@@ -36,7 +36,7 @@ export function AppLayout() {
   useEffect(() => { window.scrollTo({ top: 0 }) }, [location.pathname])
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div data-menu={collapsed ? 'collapsed' : 'open'} className="group/shell min-h-screen bg-slate-50">
       <Sidebar
         collapsed={collapsed}
         onToggleCollapse={() => setCollapsed((value) => !value)}

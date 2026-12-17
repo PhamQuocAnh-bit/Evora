@@ -245,6 +245,13 @@ pub trait EventRepository: Send + Sync {
     async fn set_budgets(&self, _event_id: Uuid, _items: &[BudgetLine]) -> Result<(), EventError> {
         Err(EventError::Internal)
     }
+    // ---- Góp ý của khách hàng trong công việc
+    async fn task_comments(&self, _task_id: Uuid) -> Result<Vec<TaskComment>, EventError> {
+        Err(EventError::Internal)
+    }
+    async fn add_task_comment(&self, _task_id: Uuid, _actor: Uuid, _role: &str, _input: NewTaskComment, _outbox: Outbox<'_, TaskComment>) -> Result<TaskComment, EventError> {
+        Err(EventError::Internal)
+    }
     // ---- T-501 / UC-16..18
     async fn list_event_updates(&self, _event_id: Uuid) -> Result<Vec<EventUpdate>, EventError> {
         Err(EventError::Internal)

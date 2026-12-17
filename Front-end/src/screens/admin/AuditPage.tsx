@@ -24,7 +24,7 @@ const ACTION: Record<string, string> = {
   'role.created': 'Tạo chức danh', 'role.deleted': 'Xóa chức danh', 'role.permission_granted': 'Cấp quyền', 'role.permission_revoked': 'Thu hồi quyền',
 }
 
-/** FR-31 / NFR-12: nhật ký thao tác quản trị (tài khoản, khách hàng, phân quyền). Lịch sử nghiệp vụ nằm ở trang "Lịch sử sự kiện". */
+/** FR-31 / NFR-12: nhật ký thao tác quản trị (tài khoản, khách hàng, phân quyền). Lịch sử nghiệp vụ nằm trong trang chi tiết của từng sự kiện. */
 export function AuditPage() {
   const { apiMode } = useStore()
   const [group, setGroup] = useState('all')

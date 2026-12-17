@@ -112,6 +112,8 @@ export const fileApi = {
       const body = await put.json().catch(() => null) as { code?: string; message?: string } | null
       throw new ApiError(put.status, body?.code ?? 'UPLOAD_FAILED', body?.message ?? 'Không tải được tệp lên', body?.message)
     }
-    return http.post<{ id: string; status: string }>('files', `/${intent.file_id}/complete`)
+    // Máy chủ trả `file_id` (không phải `id`)
+    const done = await http.post<{ file_id: string; status: string }>('files', `/${intent.file_id}/complete`)
+    return { id: done.file_id, status: done.status }
   },
 }

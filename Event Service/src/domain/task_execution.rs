@@ -167,14 +167,20 @@ pub fn validate_issue(input: &ReportIssueInput) -> Result<(String, Option<String
     Ok((content, (!description.is_empty()).then_some(description)))
 }
 
+/// Mặc định công việc cần minh chứng; QLSK bỏ chọn cho việc không cần
+pub fn evidence_by_default() -> bool {
+    true
+}
+
 /// Bước 10 / 10a: kết quả công việc + ít nhất 1 tệp minh chứng (Q-T304-2). Trả kết quả đã làm sạch hoặc danh sách thiếu.
-pub fn validate_submission(result: &Option<String>, evidence_files: i64) -> Result<String, EventError> {
+/// `evidence_files` = None: công việc không cần minh chứng.
+pub fn validate_submission(result: &Option<String>, evidence_files: Option<i64>) -> Result<String, EventError> {
     let result = text(result, "Kết quả công việc", 4000)?;
     let mut missing = Vec::new();
     if result.is_none() {
         missing.push("Kết quả công việc");
     }
-    if evidence_files < 1 {
+    if evidence_files.is_some_and(|count| count < 1) {
         missing.push("Ít nhất 1 tệp minh chứng (tài liệu / hình ảnh)");
     }
     match result {
@@ -231,9 +237,11 @@ mod tests {
 
     #[test]
     fn submission_lists_everything_missing() {
-        assert_eq!(validate_submission(&Some(" Đã nghiệm thu ".into()), 1).unwrap(), "Đã nghiệm thu");
-        let both = validate_submission(&None, 0).unwrap_err();
+        assert_eq!(validate_submission(&Some(" Đã nghiệm thu ".into()), Some(1)).unwrap(), "Đã nghiệm thu");
+        let both = validate_submission(&None, Some(0)).unwrap_err();
         assert_eq!(both, EventError::Validation("Còn thiếu: Kết quả công việc; Ít nhất 1 tệp minh chứng (tài liệu / hình ảnh)".into()));
-        assert!(matches!(validate_submission(&Some("ok".into()), 0), Err(EventError::Validation(m)) if m.contains("minh chứng") && !m.contains("Kết quả")));
+        assert_eq!(validate_submission(&Some("Đã gọi điện xác nhận".into()), None).unwrap(), "Đã gọi điện xác nhận", "việc không cần minh chứng");
+        assert!(matches!(validate_submission(&None, None), Err(EventError::Validation(m)) if m.contains("Kết quả") && !m.contains("minh chứng")));
+        assert!(matches!(validate_submission(&Some("ok".into()), Some(0)), Err(EventError::Validation(m)) if m.contains("minh chứng") && !m.contains("Kết quả")));
     }
 }

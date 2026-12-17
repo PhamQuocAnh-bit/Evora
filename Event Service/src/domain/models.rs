@@ -86,7 +86,7 @@ pub struct DossierUpdate {
     pub event_name: Option<String>,
     #[serde(default)]
     pub expected_duration_hours: Option<i32>,
-    /// Hồ sơ mục 2 + 4: loại hình yêu cầu (full | partial), các phần cần hỗ trợ, mục con chi tiết theo từng phần
+    /// Hồ sơ mục 3 + 4: loại hình yêu cầu (full | partial), các phần cần hỗ trợ, mục con chi tiết theo từng phần
     #[serde(default)]
     pub request_scope: Option<String>,
     #[serde(default)]
@@ -501,6 +501,9 @@ pub struct EventTask {
     /// Việc con (checklist của người được giao): tổng / đã xong – chỉ số đếm, không lộ nội dung
     #[serde(default)]
     pub checklist_total: i64,
+    /// Số góp ý trao đổi với khách hàng
+    #[serde(default)]
+    pub comment_count: i64,
     #[serde(default)]
     pub checklist_done: i64,
     #[serde(default)]
@@ -519,6 +522,12 @@ pub struct EventTask {
     /// Người chịu trách nhiệm chính (một trong `assignee_ids`); còn lại là người phối hợp
     #[serde(default)]
     pub lead_id: Option<Uuid>,
+    /// Hạng mục báo giá mà công việc thực hiện (None = việc nội bộ)
+    #[serde(default)]
+    pub quotation_item_id: Option<Uuid>,
+    /// Phải có tệp minh chứng mới gửi / xác nhận hoàn thành được (QLSK chọn khi lập kế hoạch)
+    #[serde(default = "super::evidence_by_default")]
+    pub requires_evidence: bool,
     /// UC-12 7b (T-305): quá hạn, chưa done / chưa chờ xác nhận – tính khi đọc
     #[serde(default)]
     pub is_overdue: bool,
@@ -653,7 +662,9 @@ pub struct RequestSearch {
     pub q: Option<String>,
     /// Danh sách trạng thái, phân tách bằng dấu phẩy (vd. `new,received`)
     pub status: Option<String>,
-    /// `newest` (mặc định) | `oldest` | `budget_desc` | `budget_asc` | `amount_desc` | `amount_asc`
+    /// Giai đoạn trong vòng đời (xem `LIFECYCLE_STAGES`); `all` = mọi giai đoạn. Có tham số này thì kết quả kèm `stages`
+    pub stage: Option<String>,
+    /// `newest` (mặc định) | `oldest` | `event_date` | `budget_desc` | `budget_asc` | `amount_desc` | `amount_asc`
     pub sort: Option<String>,
     /// Khoảng thời gian gửi yêu cầu
     pub from: Option<DateTime<Utc>>,
@@ -671,6 +682,29 @@ pub struct RequestListItem {
     pub request: EventRequest,
     /// Tổng tiền báo giá gần nhất (không tính bản nháp)
     pub quoted_amount: Option<i64>,
+    /// Giai đoạn hiện tại trong vòng đời, một trong `LIFECYCLE_STAGES`
+    pub stage: String,
+    /// Sự kiện đã tạo từ hồ sơ (chưa tạo = null)
+    pub event: Option<LifecycleEvent>,
+}
+
+/// Vòng đời một sự kiện từ lúc khách gửi yêu cầu tới khi kết thúc – bộ lọc của danh sách "Sự kiện"
+pub const LIFECYCLE_STAGES: [&str; 7] = ["requested", "contacting", "quoting", "approving", "running", "completed", "closed"];
+
+/// Phần thông tin sự kiện cần cho một dòng của danh sách
+#[derive(Clone, Debug, Serialize)]
+pub struct LifecycleEvent {
+    pub id: Uuid,
+    pub event_code: String,
+    pub name: String,
+    pub status: String,
+    pub staffing_completed_at: Option<DateTime<Utc>>,
+    pub event_manager_id: Uuid,
+    pub start_time: Option<DateTime<Utc>>,
+    pub location: Option<String>,
+    pub guest_count: Option<i32>,
+    /// Trung bình tiến độ các công việc (%)
+    pub progress: i32,
 }
 
 /// Phạm vi danh sách hồ sơ người xem được
@@ -689,6 +723,9 @@ pub struct RequestPage {
     pub items: Vec<RequestListItem>,
     /// Tổng số yêu cầu khớp bộ lọc
     pub total: i64,
+    /// Số hồ sơ theo từng giai đoạn (cùng từ khóa / ngày / số tiền, bỏ qua giai đoạn đang chọn); chỉ có khi lọc theo `stage`
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stages: Option<std::collections::BTreeMap<String, i64>>,
 }
 
 /// Giữ xác minh hồ sơ "Chờ tiếp nhận" (như giữ ghế khi đặt vé): một nhân viên giữ trong thời hạn ngắn

@@ -26,6 +26,7 @@ impl EventUseCases {
             team: self.repository.list_team(event_id).await?,
             phases: self.repository.list_plan_phases(event_id).await?,
             tasks: self.repository.list_tasks(event_id, p.user_id, true).await?,
+            quotation: self.repository.get_quotation(event.quotation_id).await?.into(),
             editable,
         })
     }
@@ -52,16 +53,23 @@ impl EventUseCases {
         self.get_plan(p, event_id).await
     }
 
-    /// Bước 6: gợi ý kế hoạch – theo chi tiết báo giá (mục = giai đoạn, hạng mục = công việc); dự phòng: hồ sơ / gói / mẫu
+    /// Bước 6: gợi ý kế hoạch – theo chi tiết báo giá (mục = giai đoạn, hạng mục → các việc phải làm); dự phòng: hồ sơ / gói / mẫu
     pub async fn plan_suggestions(&self, p: &Principal, event_id: Uuid) -> Result<EventPlanSuggestion, EventError> {
         let event = self.ensure_plan_owner(p, event_id).await?;
-        // 06/12/2026: giai đoạn = các mục trong "Chi tiết báo giá" đã chốt, công việc = từng hạng mục
+        // 06/12/2026: giai đoạn = các mục trong "Chi tiết báo giá" đã chốt; mỗi hạng mục chia thành các công việc để cung cấp nó
         let quotation = self.repository.get_quotation(event.quotation_id).await?;
-        if let Some(plan) = suggest_plan_from_quotation(&quotation.items, event.start_time, event.end_time, chrono::Utc::now()) {
-            return Ok(plan);
-        }
+        let now = chrono::Utc::now();
         let request = self.repository.get_request(event.event_request_id).await?;
-        // Báo giá không có hạng mục: theo mục 4 "Chi tiết sự kiện" của hồ sơ – mỗi phần = giai đoạn, mỗi hạng mục = công việc
+        if let Some(plan) = suggest_plan_from_quotation(&quotation.items, event.start_time, event.end_time, now) {
+            // Hồ sơ theo gói: hạng mục có trong gói được chia thành các việc chi tiết của gói
+            let Some(package) = self.package_with_item_tasks(event.event_request_id, request.package_id).await? else {
+                // Trọn gói: việc điều phối chung không nằm trong báo giá nhưng vẫn phải có trong kế hoạch
+                return Ok(if request.request_scope.as_deref() == Some("full") { add_management_tasks(plan, event.start_time, event.end_time, now) } else { plan });
+            };
+            let quoted: Vec<(Uuid, String)> = quotation.items.iter().map(|item| (item.id, item.item_name.clone())).collect();
+            return Ok(detail_plan_by_package(plan, &quoted, &package, event.start_time, event.end_time, now));
+        }
+        // Báo giá không có hạng mục: theo mục 4 "Chi tiết sự kiện" của hồ sơ – mỗi phần = giai đoạn
         if let Some(plan) = suggest_plan_from_dossier(&request.support_areas, &request.area_details, event.start_time, event.end_time, chrono::Utc::now()) {
             return Ok(plan);
         }
@@ -78,6 +86,16 @@ impl EventUseCases {
         Ok(suggest_event_plan(template.as_ref(), &quotation.items, event.start_time, event.end_time, chrono::Utc::now()))
     }
 
+    /// Gói của hồ sơ có công việc theo hạng mục: ưu tiên bản lúc khách đồng ý, bản đó chưa gắn hạng mục thì dùng gói hiện tại
+    async fn package_with_item_tasks(&self, request_id: Uuid, package_id: Option<Uuid>) -> Result<Option<EventPackage>, EventError> {
+        let Some(package_id) = package_id else { return Ok(None) };
+        let agreed = self.repository.package_snapshot(request_id).await?.filter(|p| p.id == package_id && p.has_item_tasks());
+        if agreed.is_some() {
+            return Ok(agreed);
+        }
+        Ok(self.repository.get_package(package_id).await?.filter(EventPackage::has_item_tasks))
+    }
+
     /// UC-08 bước 10-15: kiểm tra đầy đủ → kế hoạch "Chờ xác nhận", sự kiện "Chờ xác nhận kế hoạch", thông báo Quản lý
     pub async fn submit_plan(&self, p: &Principal, event_id: Uuid) -> Result<PlanSubmitted, EventError> {
         let event = self.ensure_plan_owner(p, event_id).await?;
@@ -87,7 +105,9 @@ impl EventUseCases {
         let phases = self.repository.list_plan_phases(event_id).await?;
         let tasks = self.repository.list_tasks(event_id, p.user_id, true).await?;
         let team = self.repository.list_team(event_id).await?;
-        let missing = plan_missing_items(team.len(), &phases, &tasks);
+        let quoted: Vec<(Uuid, String)> = self.repository.get_quotation(event.quotation_id).await?.items.into_iter().map(|item| (item.id, item.item_name)).collect();
+        let mut missing = plan_missing_items(team.len(), &phases, &tasks);
+        missing.extend(uncovered_quotation_items(&quoted, &tasks));
         if !missing.is_empty() {
             // UC-08 11a: liệt kê thông tin còn thiếu, giữ nguyên trạng thái (repository kiểm lại TRONG giao dịch gửi – T-309)
             return Err(EventError::Validation(plan_missing_message(&missing)));

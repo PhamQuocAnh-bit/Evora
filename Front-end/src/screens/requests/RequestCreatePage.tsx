@@ -24,7 +24,7 @@ export function RequestCreatePage() {
       <PageHeader
         title={isCustomer ? 'Gửi yêu cầu tổ chức sự kiện' : 'Tạo yêu cầu mới'}
         description={isCustomer ? 'Thông tin liên hệ được lấy từ tài khoản của bạn.' : chosen ? `Yêu cầu được tạo cho khách hàng ${chosen.full_name} và hiện trong tài khoản của khách.` : 'Ghi nhận yêu cầu nhận qua điện thoại, email, fanpage hoặc gặp trực tiếp.'}
-        breadcrumbs={[{ label: 'Yêu cầu sự kiện', to: '/app/requests' }, { label: 'Tạo mới' }]}
+        breadcrumbs={[{ label: 'Sự kiện', to: '/app/events' }, { label: 'Tạo yêu cầu' }]}
       />
       <Card className="p-6 sm:p-8">
         <RequestForm

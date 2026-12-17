@@ -5,7 +5,7 @@ import { CheckCircle2, PhoneCall, PhoneOff, Plus, Save, ShieldCheck, XCircle } f
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Alert, Card, CardHeader, EmptyState } from '../../components/ui/Card'
-import { AUDIENCES, CONCEPTS, CONSTRAINTS, ChecklistTable, ChipMulti, EVENT_TYPES, OBJECTIVES, ORGANIZATION_FORMATS, SelectOther, SETUP_REQUIREMENTS, SPECIAL_REQUIREMENTS } from '../../components/ui/Choice'
+import { AUDIENCES, CONCEPTS, CONSTRAINTS, ChecklistTable, ChipMulti, EVENT_TYPES, OBJECTIVES, ORGANIZATION_FORMATS, SelectOther, SETUP_REQUIREMENTS, SPECIAL_NOTES } from '../../components/ui/Choice'
 import { Field, Input, Select, Textarea } from '../../components/ui/Form'
 import type { ApiConsultation, ApiEvaluation, ApiRequest } from '../../data/api/contracts'
 import { requestApi, type DossierPayload, type EvaluationPayload } from '../../data/api/endpoints'
@@ -16,7 +16,7 @@ import { dateTime } from '../../utils/format'
 import { useTemplates } from '../quotations/QuotationItemsEditor'
 import { AssessmentCard } from './AssessmentCard'
 import { PackageSuggestions } from './PackageSuggestions'
-import { allItems, fullSelection, partOf, servicesFrom, SUPPORT_SCOPES, type RequestScope } from './supportScope'
+import { fullSelection, missingServices, partOf, servicesFrom, SUPPORT_SCOPES, type RequestScope } from './supportScope'
 import { joinChoices, splitChoices } from '../../components/ui/Choice'
 
 // GĐ6: lựa chọn hay gặp cho phiếu đánh giá (hạn chế gõ chữ)
@@ -131,10 +131,22 @@ export function DossierPanel({ dossier, editable, onSaved, onDraft }: { dossier:
     </Field>
   )
 
+  // Dịch vụ khách tích lúc gửi form (livestream, xe đưa đón…) phải thành hạng mục thì mới vào báo giá
+  const missing = missingServices(v.request_scope, splitChoices(v.special_requirements ?? ''), v.support_areas ?? [], v.area_details ?? {})
+  const addMissing = () => setV((s) => {
+    const areas = [...(s.support_areas ?? [])]
+    const details = { ...(s.area_details ?? {}) }
+    for (const [part, item] of missing.flatMap((m) => m.items)) {
+      if (!areas.includes(part)) areas.push(part)
+      if (!(details[part] ?? []).includes(item)) details[part] = [...(details[part] ?? []), item]
+    }
+    return { ...s, support_areas: areas, area_details: details }
+  })
+
   return (
     <Card>
       <CardHeader title={<span className="flex items-center gap-2">Hồ sơ sự kiện{dirty && <Badge tone="amber" dot={false}>Chưa lưu</Badge>}</span>} description="Thông tin đã xác nhận với khách hàng. Các mục có dấu * bắt buộc trước khi chuyển đánh giá." action={editable && <Button size="sm" icon={<Save className="size-4" />} loading={api.busy} onClick={save}>Lưu nháp</Button>} />
-      {/* Thu thập thông tin: khách hàng → loại hình yêu cầu → thông tin sự kiện → chi tiết (+ gói tương tự) */}
+      {/* Thu thập thông tin: khách hàng → thông tin sự kiện → loại hình yêu cầu → chi tiết (+ gói tương tự) */}
       <Section index={1} title="Thông tin khách hàng">
         {field('requester_name', 'Họ và tên', { required: true })}
         {field('requester_phone', 'Số điện thoại', { required: true })}
@@ -151,7 +163,23 @@ export function DossierPanel({ dossier, editable, onSaved, onDraft }: { dossier:
         {select('customer_occupation', 'Nghề nghiệp', OCCUPATIONS)}
         {field('customer_company', 'Nơi công tác')}
       </Section>
-      <Section index={2} title="Loại hình yêu cầu">
+      <Section index={2} title="Thông tin sự kiện">
+        {select('event_type', 'Loại sự kiện', EVENT_TYPES, true)}
+        <Field label="Tên sự kiện" hint="Không bắt buộc">
+          {(fid) => <Input id={fid} value={v.event_name ?? ''} onChange={text('event_name')} placeholder="VD: Year End Party 2026 – Công ty ABC" disabled={!editable} />}
+        </Field>
+        {field('expected_start_time', 'Ngày tổ chức', { required: true, type: 'datetime-local' })}
+        <DurationField hours={v.expected_duration_hours} onChange={(h) => setV((s) => ({ ...s, expected_duration_hours: h }))} disabled={!editable} />
+        {field('guest_count', 'Số lượng khách', { required: true, type: 'number' })}
+        {field('expected_budget', 'Ngân sách dự kiến (₫)', { required: true, type: 'number' })}
+        {select('organization_format', 'Hình thức tổ chức', ORGANIZATION_FORMATS, true)}
+        {field('expected_location', 'Địa điểm yêu cầu', { required: true })}
+        {chips('objective', 'Mục tiêu / mục đích tổ chức', OBJECTIVES, true)}
+        {chips('audience', 'Đối tượng tham dự', AUDIENCES, true)}
+        {chips('concept', 'Chủ đề / concept mong muốn', CONCEPTS)}
+        {field('program_outline', 'Nội dung / chương trình dự kiến', { area: true })}
+      </Section>
+      <Section index={3} title="Loại hình yêu cầu">
         <div className="space-y-3 sm:col-span-2">
           <div className="grid gap-3 sm:grid-cols-2">
             {(Object.keys(SUPPORT_SCOPES) as RequestScope[]).map((key) => {
@@ -175,7 +203,7 @@ export function DossierPanel({ dossier, editable, onSaved, onDraft }: { dossier:
                     <label key={part.key} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${on ? 'border-brand-300 bg-brand-50/60 font-medium text-slate-900' : 'border-slate-200 text-slate-600'} ${editable ? '' : 'pointer-events-none'}`}>
                       <input type="checkbox" checked={on} disabled={!editable} className="size-4 accent-brand-600"
                         onChange={(e) => setV((s) => ({ ...s, support_areas: e.target.checked ? [...(s.support_areas ?? []), part.key] : (s.support_areas ?? []).filter((k) => k !== part.key),
-                          area_details: e.target.checked && s.request_scope === 'full' ? { ...(s.area_details ?? {}), [part.key]: allItems(part) } : s.area_details }))} />
+                          area_details: e.target.checked && s.request_scope === 'full' ? { ...(s.area_details ?? {}), [part.key]: part.core ?? [] } : s.area_details }))} />
                       {part.label}
                     </label>
                   )
@@ -185,28 +213,20 @@ export function DossierPanel({ dossier, editable, onSaved, onDraft }: { dossier:
           ) : <p className="text-sm text-amber-700">Chọn loại hình yêu cầu để hiện các phần cần hỗ trợ.</p>}
         </div>
       </Section>
-      <Section index={3} title="Thông tin sự kiện">
-        {select('event_type', 'Loại sự kiện', EVENT_TYPES, true)}
-        <Field label="Tên sự kiện" hint="Không bắt buộc">
-          {(fid) => <Input id={fid} value={v.event_name ?? ''} onChange={text('event_name')} placeholder="VD: Year End Party 2026 – Công ty ABC" disabled={!editable} />}
-        </Field>
-        {field('expected_start_time', 'Ngày tổ chức', { required: true, type: 'datetime-local' })}
-        <DurationField hours={v.expected_duration_hours} onChange={(h) => setV((s) => ({ ...s, expected_duration_hours: h }))} disabled={!editable} />
-        {field('guest_count', 'Số lượng khách', { required: true, type: 'number' })}
-        {field('expected_budget', 'Ngân sách dự kiến (₫)', { required: true, type: 'number' })}
-        {select('organization_format', 'Hình thức tổ chức', ORGANIZATION_FORMATS, true)}
-        {field('expected_location', 'Địa điểm yêu cầu', { required: true })}
-        {chips('objective', 'Mục tiêu / mục đích tổ chức', OBJECTIVES, true)}
-        {chips('audience', 'Đối tượng tham dự', AUDIENCES, true)}
-        {chips('concept', 'Chủ đề / concept mong muốn', CONCEPTS)}
-        {field('program_outline', 'Nội dung / chương trình dự kiến', { area: true })}
-      </Section>
       <Section index={4} title="Chi tiết sự kiện">
+        <p className="text-sm text-slate-600 sm:col-span-2">Chọn những gì công ty sẽ cung cấp cho sự kiện; mỗi hạng mục là một dòng báo giá. Các công việc cần làm được lập sau, trong kế hoạch sự kiện.</p>
+        {missing.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:col-span-2">
+            <p className="min-w-0"><b className="font-medium">Khách đã yêu cầu {missing.map((m) => m.request.toLowerCase()).join('; ')}</b> nhưng chưa có hạng mục tương ứng nên sẽ không vào báo giá.</p>
+            {editable && <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={addMissing}>Thêm vào hạng mục</Button>}
+          </div>
+        )}
         {(v.support_areas ?? []).length ? (v.support_areas ?? []).map((key) => {
           const part = partOf(v.request_scope, key)
           if (!part) return null
           const chosen = (v.area_details ?? {})[key] ?? []
           const known = part.groups.flatMap((g) => g.items)
+          // Hạng mục tự nhập, hoặc đã chọn theo danh mục cũ
           const custom = chosen.filter((c) => !known.includes(c))
           const setChosen = (next: string[]) => setV((s) => ({ ...s, area_details: { ...(s.area_details ?? {}), [key]: next } }))
           return (
@@ -214,21 +234,23 @@ export function DossierPanel({ dossier, editable, onSaved, onDraft }: { dossier:
               <p className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-4 py-2.5 text-sm font-semibold text-slate-900">
                 {part.label}<span className="text-xs font-normal text-slate-500">{chosen.length} hạng mục đã chọn</span>
               </p>
-              <div className="grid gap-3 p-3 lg:grid-cols-3">
-                {part.groups.map((group, gi) => {
-                  const last = gi === part.groups.length - 1
-                  // Mỗi nhóm chỉ hiện hạng mục của nhóm; mục "Khác" do người dùng nhập nằm ở nhóm cuối
-                  const own = chosen.filter((c) => group.items.includes(c) || (last && custom.includes(c)))
+              <div className="grid items-start gap-3 p-3 lg:grid-cols-3">
+                {part.groups.map((group) => {
+                  const own = chosen.filter((c) => group.items.includes(c))
                   return (
-                    <ChecklistTable key={group.title} selected={own} options={group.items} disabled={!editable} itemHeader={group.title} checkHeader="Cần" allowCustom={last}
+                    <ChecklistTable key={group.title} selected={own} options={group.items} disabled={!editable} itemHeader={group.title} checkHeader="Cần" allowCustom={false}
                       onChange={(list) => setChosen([...chosen.filter((c) => !own.includes(c)), ...list])} />
                   )
                 })}
+                {(editable || custom.length > 0) && (
+                  <div className="lg:col-span-3"><ChecklistTable selected={custom} options={[]} disabled={!editable} itemHeader="Hạng mục khác" checkHeader="Cần"
+                    onChange={(list) => setChosen([...chosen.filter((c) => !custom.includes(c)), ...list.filter((c) => !chosen.includes(c) || custom.includes(c))])} /></div>
+                )}
               </div>
             </div>
           )
-        }) : <p className="text-sm text-slate-500 sm:col-span-2">Chọn các phần cần hỗ trợ ở mục 2 để hiện hạng mục chi tiết.</p>}
-        {chips('special_requirements', 'Yêu cầu đặc biệt', SPECIAL_REQUIREMENTS)}
+        }) : <p className="text-sm text-slate-500 sm:col-span-2">Chọn các phần cần hỗ trợ ở mục 3 để hiện hạng mục chi tiết.</p>}
+        {chips('special_requirements', 'Yêu cầu đặc biệt (chỉ ghi chú, không vào báo giá)', SPECIAL_NOTES)}
         {chips('setup_requirements', 'Yêu cầu thời gian setup / tháo dỡ', SETUP_REQUIREMENTS)}
         {chips('constraints_note', 'Ràng buộc liên quan', CONSTRAINTS)}
         {/* Gói sự kiện cố định tương tự (giá chênh ngân sách ≤ 50 triệu) – tư vấn, khách đồng ý thì áp dụng */}
