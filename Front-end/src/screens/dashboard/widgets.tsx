@@ -3,7 +3,8 @@ import { ArrowRight, CalendarDays, MapPin } from 'lucide-react'
 import { StatusBadge } from '../../components/ui/Badge'
 import { Avatar, Card, CardHeader, EmptyState, Progress } from '../../components/ui/Card'
 import { EVENT_STATUS, PRIORITY, TASK_STATUS } from '../../constants/status'
-import { eventProgress, isOverdue, userName } from '../../data/selectors'
+import { DUE_ROW, dueState, DueTag } from '../../components/ui/DueTag'
+import { eventProgress, userName } from '../../data/selectors'
 import { useStore } from '../../data/store'
 import type { ActivityLog, AppData, EventRecord, EventTask } from '../../types/models'
 import { cn, date, daysUntil, relative } from '../../utils/format'
@@ -101,14 +102,14 @@ export function TaskQueue({ tasks, title, emptyText, linkFor }: { tasks: EventTa
         <ul className="divide-y divide-slate-100">
           {tasks.slice(0, 6).map((task) => {
             const event = data.events.find((item) => item.id === task.event_id)
-            const overdue = isOverdue(task)
             return (
               <li key={task.id}>
-                <Link to={linkFor ? linkFor(task) : `/app/events/${task.event_id}?tab=tasks`} className="flex items-center gap-3 px-5 py-3 transition hover:bg-slate-50">
+                <Link to={linkFor ? linkFor(task) : `/app/events/${task.event_id}?tab=tasks`} className={cn('flex items-center gap-3 px-5 py-3 transition', DUE_ROW[dueState(task)])}>
                   <span className={cn('size-2 shrink-0 rounded-full', task.priority === 'HIGH' ? 'bg-red-500' : task.priority === 'MEDIUM' ? 'bg-amber-500' : 'bg-slate-300')} title={`Ưu tiên ${PRIORITY[task.priority].label}`} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-slate-900">{task.title}</p>
-                    <p className="mt-0.5 truncate text-xs text-slate-500">{event?.name} · <span className={cn(overdue && 'font-semibold text-red-600')}>Hạn {date(task.due_date)}{overdue && ' (trễ hạn)'}</span></p>
+                    <p className="mt-0.5 truncate text-xs text-slate-500">{event?.name}</p>
+                    <DueTag task={task} className="mt-1 text-xs" />
                   </div>
                   <StatusBadge map={TASK_STATUS} value={task.status} />
                 </Link>

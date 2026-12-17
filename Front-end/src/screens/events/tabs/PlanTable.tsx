@@ -231,7 +231,7 @@ function TaskDetail({ task, phases, team, others, items, onChange }: {
       <Labeled label="Kết quả cần bàn giao"><Input value={task.deliverable} onChange={(e) => onChange({ deliverable: e.target.value })} placeholder="VD: Biên bản nghiệm thu âm thanh" /></Labeled>
       <Labeled label="Ghi chú"><Textarea rows={2} value={task.note} onChange={(e) => onChange({ note: e.target.value })} /></Labeled>
       <Checkbox label="Cần tệp minh chứng khi hoàn thành" checked={task.evidence} onChange={(evidence) => onChange({ evidence })} />
-      <Checkbox label="Khách hàng được xem tiến độ công việc này" checked={task.visible} onChange={(visible) => onChange({ visible })} />
+      <Checkbox label="Cho khách thấy tên và tiến độ công việc này (cách làm vẫn giữ nội bộ)" checked={task.visible} onChange={(visible) => onChange({ visible })} />
     </div>
   )
 }

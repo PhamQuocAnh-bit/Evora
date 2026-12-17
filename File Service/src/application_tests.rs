@@ -108,6 +108,17 @@ impl FileRepository for MemoryRepo {
     async fn soft_delete(&self, id: Uuid) -> Result<bool, FileError> {
         Ok(self.set_status(id, "active", "deleted"))
     }
+    async fn set_customer_visible(&self, id: Uuid, visible: bool) -> Result<bool, FileError> {
+        let mut rows = self.rows.lock().unwrap();
+        let internal = |row: &Row| matches!(row.attachment.document_type.as_deref(), Some("invoice" | "receipt"));
+        Ok(match rows.get_mut(&id).filter(|row| !visible || !internal(row)) {
+            Some(row) => {
+                row.attachment.is_customer_visible = visible;
+                true
+            }
+            None => false,
+        })
+    }
     async fn list_for_entity(&self, entity_type: EntityType, entity_id: Uuid, customer_only: bool) -> Result<Vec<FileView>, FileError> {
         let rows = self.rows.lock().unwrap();
         Ok(rows

@@ -1,0 +1,37 @@
+# Build 4 service + giao diện thành image, đẩy lên GitHub Container Registry. Máy chủ chỉ tải về chạy
+name: images
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read, packages: write }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: identity, context: Identity Service }
+          - { name: event, context: Event Service }
+          - { name: file, context: File Service }
+          - { name: notification, context: Notification Service }
+          - { name: web, context: . }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: deploy/${{ matrix.name == 'web' && 'web' || 'service' }}.Dockerfile
+          build-args: |
+            BIN=${{ matrix.name }}-service
+            GOOGLE_CLIENT_ID=${{ vars.GOOGLE_CLIENT_ID }}
+            FACEBOOK_APP_ID=${{ vars.FACEBOOK_APP_ID }}
+          push: true
+          tags: |
+            ghcr.io/phamquocanh-bit/evora-${{ matrix.name }}:latest
+            ghcr.io/phamquocanh-bit/evora-${{ matrix.name }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}

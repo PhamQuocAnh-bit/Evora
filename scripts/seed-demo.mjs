@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DEMO_DATABASES, DEMO_ENV_DIR, DEMO_OTP_FILE, DEMO_ADMIN_EMAIL, demoDataCounts, demoPassword, prepare } from './demo-db.mjs'
-import { approveNote, AREA_LABEL, CHECKLISTS, COMMENTS, EVENTS, ISSUES, KINDS, PRICES, progressNote, REQUESTS, resultText, reviseNote, SUPPLIERS } from './demo-data.mjs'
+import { approveNote, AREA_LABEL, CHECKLISTS, COMMENTS, EVENTS, ISSUES, KINDS, outputText, PRICES, progressNote, reportText, REQUESTS, resultText, reviseNote, SHARED_FILE, SUPPLIERS } from './demo-data.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const ID = 'http://127.0.0.1:8081', EV = 'http://127.0.0.1:8083', FS = 'http://127.0.0.1:8084', NS = 'http://127.0.0.1:8085'
@@ -77,10 +77,10 @@ const rnd = () => { seedNo = (seedNo * 16807) % 2147483647; return seedNo / 2147
 const segments = []
 async function at(when, fn, minutes = 4) {
   const v1 = Math.min(when + minutes * 60_000, NOW - 60_000), v0 = Math.min(when, v1 - 1000)
-  await sleep(5)
+  await sleep(20) // đồng hồ Postgres lệch Node vài ms: chừa khoảng trống giữa hai đoạn
   const r0 = Date.now()
   const out = await fn(v0)
-  segments.push([r0 - 2, Date.now() + 2, v0, v1])
+  segments.push([r0 - 10, Date.now() + 2, v0, v1])
   return out
 }
 
@@ -194,7 +194,8 @@ const quoteItems = (e, changes = {}) => Object.entries(e.areas).flatMap(([area, 
   const unit_price = name === 'Thuê địa điểm tổ chức' && e.venue ? e.venue : price
   return {
     item_name: name, category: AREA_LABEL[area], unit, quantity: changes[name] ?? value(quantity, e.guests), days: 1, unit_price, unit_cost: Math.round((unit_price * ratio) / 1000) * 1000,
-    details: details.map(([kind, dName, dUnit, n]) => ({ kind, name: dName, unit: dUnit, quantity: n })),
+    // Chi tiết đánh dấu `true` mới hiện trên báo giá của khách
+    details: details.map(([kind, dName, dUnit, n, shown = false]) => ({ kind, name: dName, unit: dUnit, quantity: n, customer_visible: shown })),
   }
 })).filter((i) => i.quantity > 0)
 const budgetOf = (e) => e.budget ?? (e.package ? packages[e.package].price_total : Math.ceil((quoteItems(e).reduce((s, i) => s + i.quantity * i.unit_price, 0) * 1.08) / 50e6) * 50e6)
@@ -324,6 +325,11 @@ async function runEvent(e) {
     const helper = n % 5 === 2 ? TEAM.map((m) => m.user).find((u) => u !== owner && u !== mai) : null
     return { ...t, n, key: `t${n}`, s, d, onDay, owner, helper, item: itemName(t.quotation_item_id), evidence: !!t.deliverable }
   })
+  // Khách chỉ thấy việc có kết quả bàn giao (việc cuối của mỗi hạng mục) và vài việc khách góp ý; các bước làm là nội bộ
+  const lastOf = new Map()
+  for (const t of tasks) if (t.quotation_item_id && t.evidence && !(lastOf.get(t.quotation_item_id)?.d > t.d)) lastOf.set(t.quotation_item_id, t)
+  for (const t of lastOf.values()) t.shown = t.output = true
+  for (const [re] of COMMENTS) { const t = tasks.find((x) => x.quotation_item_id && !x.onDay && x.d - x.s > 1.5 * DAY && re.test(`${x.item} ${x.title}`)); if (t) t.shown = true }
   const phases = sug.phases.map((p, i) => {
     const own = tasks.filter((t) => t.phase_index === i)
     return { key: `p${i}`, name: p.name, planned_start_at: iso(Math.min(...own.map((t) => t.s))), planned_end_at: iso(Math.max(...own.map((t) => t.d))), objective: p.objective ?? `Hoàn thành các hạng mục ${p.name.toLowerCase()} đúng báo giá`, note: null }
@@ -331,7 +337,7 @@ async function runEvent(e) {
   const payload = {
     summary: `Kế hoạch lập theo chi tiết báo giá: ${phases.length} giai đoạn, ${tasks.length} công việc.`, team: TEAM.map((m) => ({ user_id: m.user.id, project_role: m.role })), phases,
     tasks: tasks.map((t) => ({
-      id: null, key: t.key, phase_key: `p${t.phase_index}`, title: t.title, description: t.description, planned_start_at: iso(t.s), due_date: iso(t.d), priority: t.priority, is_customer_visible: !!t.quotation_item_id, planned_resources: t.planned_resources,
+      id: null, key: t.key, phase_key: `p${t.phase_index}`, title: t.title, description: t.description, planned_start_at: iso(t.s), due_date: iso(t.d), priority: t.priority, is_customer_visible: !!t.shown, planned_resources: t.planned_resources,
       estimated_hours: t.estimated_hours ?? undefined, deliverable: t.deliverable, predecessor_keys: [], lead_id: t.owner.id, collaborator_ids: t.helper ? [t.helper.id] : [], quotation_item_id: t.quotation_item_id ?? undefined, requires_evidence: t.evidence,
     })),
   }
@@ -365,7 +371,8 @@ async function runEvent(e) {
   const carriers = new Map() // hạng mục báo giá → công việc ghi khoản chi
   for (const t of tasks) if (t.evidence && estimateOf.has(t.quotation_item_id) && !t.onDay) { const c = carriers.get(t.quotation_item_id); if (!c || (t.d > c.d && t.d < S)) carriers.set(t.quotation_item_id, t) }
   const used = { comments: new Set(), issues: new Set() }
-  const flags = { late: null, returned: null }
+  const flags = { late: null, returned: null, rejected: false }
+  const redone = [], behind = [] // việc phải làm lại, việc trễ hạn: ghi vào báo cáo tổng kết
   let reviewed = 0, lastReview = 0
   const T = (t, p = '') => `${EV}/tasks/${t.id}${p}`
 
@@ -383,6 +390,8 @@ async function runEvent(e) {
     const span = submit - start
     const wantsRevision = t.evidence && long && n % 9 === 4
     const carrier = carriers.get(t.quotation_item_id) === t
+    if (wantsRevision) redone.push(title)
+    if (dayOf(submit) > dayOf(t.d)) behind.push(title)
     const steps = []
     const step = (v, run) => steps.push({ v, run })
     step(start, () => post(owner, T(t, '/start')))
@@ -396,17 +405,31 @@ async function runEvent(e) {
       step(start + span * 0.28, () => put(owner, T(t, '/progress'), { progress_percent: 30 + (n % 3) * 5, note: progressNote(title, 0) }))
       if (long) step(start + span * 0.66, () => put(owner, T(t, '/progress'), { progress_percent: 70 + (n % 3) * 5, note: progressNote(title, 1) }))
     }
-    let proof = null
+    // Nhân viên tính dự toán việc cần chi tiền; quản lý sự kiện duyệt (sự kiện trình diễn để lại vài đề xuất chờ duyệt)
+    if (carrier) {
+      const money = (v) => Math.round(v / 10_000) * 10_000, total = estimateOf.get(t.quotation_item_id).estimated_amount
+      const lines = (k) => [{ name: t.item, quantity: 1, unit_price: money(total * 0.9 * k) }, { name: 'Vận chuyển, dự phòng', quantity: 1, unit_price: money(total * 0.1 * k) }]
+      let estimate
+      const refuse = e.main && !flags.rejected
+      if (refuse) {
+        flags.rejected = true
+        step(start + 6 * 60_000, async () => { estimate = await post(owner, T(t, '/estimates'), { lines: lines(1.25), note: 'Theo báo giá đầu của nhà cung cấp' }) })
+        step(start + 50 * 60_000, () => post(em, `${EV}/task-estimates/${estimate.id}/review`, { decision: 'reject', reason: 'Cao hơn giá vốn trong báo giá. Nhờ hỏi thêm một nhà cung cấp.' }))
+      }
+      step(start + (refuse ? 2 * H : 15 * 60_000), async () => { estimate = await post(owner, T(t, '/estimates'), { lines: lines(0.96 + rnd() * 0.04), note: 'Đã so giá 2 nhà cung cấp' }) })
+      if (!(e.main && start > cut - 4 * DAY)) step(start + 2.6 * H, () => post(em, `${EV}/task-estimates/${estimate.id}/review`, { decision: 'approve' }))
+    }
+    let proof = null, handed = null
     const hand = (when, round) => step(when, async () => {
       const result = resultText(title, t.deliverable, n)
       if (!t.evidence) return post(owner, T(t, '/submit-completion'), { result })
       const { report_id } = await post(owner, T(t, '/reports'), { result })
       const day = dateOf(when).split('-').reverse().join('/')
       const rows = [['Su kien', e.name], ['Cong viec', title], ['Hang muc', t.item || 'Dieu phoi chung'], ['Nguoi thuc hien', owner.name], ['Ngay', day], ['Ket qua', result], ...(round > 1 ? [['Ghi chu', 'Ban bo sung theo nhan xet cua quan ly']] : [])]
-      await upload(owner, 'task_progress', report_id, 'evidence', `${slug(t.deliverable)}${round > 1 ? '-ban-2' : ''}.pdf`, pdf(t.deliverable, rows))
+      handed = await upload(owner, 'task_progress', report_id, 'evidence', `${slug(t.deliverable)}${round > 1 ? '-ban-2' : ''}.pdf`, pdf(t.deliverable, rows))
       if (carrier) {
         const line = estimateOf.get(t.quotation_item_id), supplier = SUPPLIERS.find(([re]) => re.test(t.item))[1]
-        const amount = Math.round((line.estimated_amount * (0.93 + rnd() * 0.09)) / 10_000) * 10_000
+        const amount = Math.round((line.estimated_amount * ((e.overrun ? 1 : 0.93) + rnd() * 0.09)) / 10_000) * 10_000
         const file = await upload(owner, 'task_progress', report_id, 'invoice', `hoa-don-${slug(t.item)}.pdf`, pdf('Hoa don', [['Nha cung cap', supplier], ['Su kien', e.name], ['Hang muc', t.item], ['So tien', `${amount.toLocaleString('vi-VN')} VND`], ['Ngay', day]]))
         proof = { line, supplier, amount, report_id, file }
       }
@@ -416,12 +439,16 @@ async function runEvent(e) {
       if (decision === 'request_revision') return post(em, T(t, '/review'), { decision, note: 'Cần bổ sung trước khi xác nhận.', items: [reviseNote(title, n)] })
       await post(em, T(t, '/review'), { decision, note: approveNote(title, n, early) })
       reviewed++; lastReview = Math.max(lastReview, when)
+      if (!t.output) return
+      const line = q.items.find((i) => i.id === t.quotation_item_id)
+      await put(em, T(t, '/output'), { visible: true, output: outputText(t.item, line) })
+      if (handed && SHARED_FILE.test(t.item)) await put(em, `${FS}/files/${handed}/sharing`, { customer_visible: true })
     })
     if (wantsRevision) { const r1 = start + span * 0.72; hand(r1, 1); judge(r1 + span * 0.1, 'request_revision'); hand(submit, 2) } else hand(submit, 1)
     judge(review, 'approve')
 
     // Khách góp ý – quản lý sự kiện trả lời (chỉ khi việc đang làm)
-    const talk = t.quotation_item_id && !t.onDay && long ? COMMENTS.findIndex(([re], i) => !used.comments.has(i) && re.test(`${t.item} ${title}`)) : -1
+    const talk = t.shown && !t.onDay && long ? COMMENTS.findIndex(([re], i) => !used.comments.has(i) && re.test(`${t.item} ${title}`)) : -1
     if (talk >= 0 && used.comments.size < 3 && start + span * 0.4 < cut) {
       used.comments.add(talk)
       step(start + span * 0.36, () => post(customer, T(t, '/comments'), { content: COMMENTS[talk][1] }))
@@ -491,7 +518,7 @@ async function runEvent(e) {
     await pay(installments[1], cut - 6 * H, { confirm: false })
     // Góp ý mới của khách chưa được trả lời
     const open = []
-    for (const t of tasks) { if (t.quotation_item_id && t !== flags.late && (await get(em, E('/tasks'))).find((x) => x.id === t.id)?.status === 'in_progress') { open.push(t); break } }
+    for (const t of tasks) { if (t.shown && t !== flags.late && (await get(em, E('/tasks'))).find((x) => x.id === t.id)?.status === 'in_progress') { open.push(t); break } }
     if (open[0]) await at(cut - 1.5 * H, () => post(customer, T(open[0], '/comments'), { content: 'Phần này dự kiến khi nào xong để tôi báo lại ban giám đốc?' }))
   }
 
@@ -502,10 +529,24 @@ async function runEvent(e) {
     const settle = Math.max(lastReview, office(S + 3 * DAY))
     await pay(installments[1], office(settle + 10 * H))
     const close = office(settle + 2.4 * DAY)
-    await at(close, () => post(em, E('/complete'), { note: e.result, acknowledge_warnings: true }))
+    await report(close - DAY, e.redo)
+    await at(close, () => post(quanly, E('/report/review'), { decision: 'approve', note: 'Số liệu khớp, đồng ý đóng sự kiện.' }))
     await at(close + 22 * H, () => post(customer, E('/review'), { rating: e.rating, comment: e.review }))
   }
+  if (e.stage === 'ended' && e.reported) await report(NOW - 5 * H)
   done(summary)
+
+  /** Quản lý sự kiện viết báo cáo tổng kết rồi gửi quản lý chung; `redo` = bị trả lại một lần */
+  async function report(when, redo) {
+    const { facts } = await get(em, E('/report'))
+    const content = reportText(e, { redone, behind, estimate: facts.estimate_total, actual: facts.actual_cost, lines: facts.cost_lines })
+    const send = async (body) => { await put(em, E('/report'), body); await post(em, E('/report/submit'), { acknowledge_warnings: true }) }
+    if (redo) {
+      await at(when - 20 * H, () => send({ ...content, lessons: '' }))
+      await at(when - 16 * H, () => post(quanly, E('/report/review'), { decision: 'return', note: redo }))
+    }
+    await at(when, () => send(content))
+  }
 }
 
 // ------------------------------------------------------------------ chạy kịch bản
@@ -548,13 +589,30 @@ ${shift('catalog_items,event_packages,event_package_items,event_package_tasks,ev
 ${expectedTimes.map(([id, t]) => `UPDATE event_requests SET expected_start_time=${ts(t)} WHERE id='${id}';`).join('\n')}
 UPDATE quotations SET valid_until = (coalesce(sent_at, created_at) + interval '15 day')::date;
 DELETE FROM event_change_logs; -- dấu vết kỹ thuật khi dời ngày tổ chức
+-- Script chạy sau hạn thật của sự kiện cũ nên bộ nhắc hạn báo nhầm việc đã xong, đợt đã thu: bỏ các nhắc đó
+CREATE TEMP TABLE wrong AS SELECT o.id FROM outbox_events o WHERE (o.event_type = 'task.overdue' AND EXISTS (SELECT 1 FROM event_tasks t WHERE t.id = o.aggregate_id AND t.status = 'done'))
+  OR (o.event_type LIKE 'payment.overdue%' AND EXISTS (SELECT 1 FROM payment_installments i WHERE i.id = o.aggregate_id AND i.status NOT IN ('pending', 'rejected', 'overdue')));
+DELETE FROM task_progress_updates u USING event_tasks t WHERE u.task_id = t.id AND u.kind = 'overdue' AND t.status = 'done';
+SELECT 'XOA ' || id FROM wrong;
+DELETE FROM outbox_events WHERE id IN (SELECT id FROM wrong);
+-- Báo cáo đã duyệt chốt số liệu theo giờ chạy script: tính lại ngày xong và số ngày trễ theo giờ của kịch bản
+WITH task AS (
+  SELECT r.event_id, x.ord, x.t, pg_temp.v((x.t->>'finished_at')::timestamptz) AS finished, e.due_date AS due
+  FROM event_reports r, jsonb_array_elements(r.snapshot->'tasks') WITH ORDINALITY x(t, ord) JOIN event_tasks e ON e.id = (x.t->>'id')::uuid),
+fixed AS (SELECT event_id, ord, greatest(0, (finished AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - (due AT TIME ZONE 'Asia/Ho_Chi_Minh')::date) AS late, finished, t FROM task),
+total AS (SELECT event_id, count(*) FILTER (WHERE late > 0) AS late, count(*) AS n, jsonb_agg(t || jsonb_build_object('finished_at', finished, 'days_late', coalesce(late, 0)) ORDER BY ord) AS tasks FROM fixed GROUP BY 1)
+UPDATE event_reports r SET snapshot = r.snapshot || jsonb_build_object('tasks', total.tasks, 'tasks_late', total.late, 'tasks_on_time', total.n - total.late, 'as_of', r.reviewed_at) FROM total WHERE total.event_id = r.event_id;
 COMMIT;
 SELECT id || ' ' || to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') FROM outbox_events;`)
 psql('File Service', `BEGIN;${MAP}${shift('', '')}COMMIT;`)
 // Thông báo: theo thời điểm của việc sinh ra nó; cũ hơn 1 ngày coi như đã xem
-const rows = outbox.split(/\r?\n/).filter(Boolean).map((l) => l.trim().split(' '))
+const wrong = outbox.split(/\r?\n/).filter((l) => l.startsWith('XOA ')).map((l) => l.slice(4).trim())
+const rows = outbox.split(/\r?\n/).filter((l) => l && !l.startsWith('XOA ')).map((l) => l.trim().split(' '))
 const staffIds = [admin, quanly, ...Object.values(managers), ...TEAM.map((m) => m.user), ketoan, cskh].map((u) => u.id)
 psql('Notification Service', `BEGIN;
+DELETE FROM notification_reads WHERE notification_id IN (SELECT id FROM notifications WHERE source_event_id::text = ANY('{${wrong}}'));
+DELETE FROM notifications WHERE source_event_id::text = ANY('{${wrong}}');
+DELETE FROM email_logs WHERE source_event_id::text = ANY('{${wrong}}');
 CREATE TEMP TABLE src(id text PRIMARY KEY, t timestamptz);
 INSERT INTO src VALUES ${rows.map(([id, t]) => `('${id}','${t}')`).join(',')};
 UPDATE notifications n SET created_at = src.t FROM src WHERE n.source_event_id::text = src.id;

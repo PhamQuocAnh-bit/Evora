@@ -6,6 +6,7 @@ import { Button, IconButton } from '../../../components/ui/Button'
 import { Avatar, Card, EmptyState, Progress } from '../../../components/ui/Card'
 import { Dropdown } from '../../../components/ui/Dropdown'
 import { Segmented } from '../../../components/ui/Form'
+import { DUE_ROW, dueState, DueTag } from '../../../components/ui/DueTag'
 import { ConfirmDialog } from '../../../components/ui/Overlay'
 import { useToast } from '../../../components/ui/Toast'
 import { EVENT_STATUS, PRIORITY, TASK_STATUS } from '../../../constants/status'
@@ -19,13 +20,14 @@ import { TaskFormModal } from './TaskFormModal'
 import { EventStaffStats } from './EventStaffStats'
 import { phaseGroups } from './phaseGroups'
 
-type Filter = 'all' | 'open' | 'review' | 'issue' | 'overdue'
+type Filter = 'all' | 'open' | 'review' | 'issue' | 'overdue' | 'soon'
 const FILTER: Record<Filter, (t: EventTask) => boolean> = {
   all: () => true,
   open: (t) => t.status !== 'DONE',
   review: (t) => t.status === 'REVIEW',
   issue: (t) => t.status === 'ISSUE',
   overdue: isOverdue,
+  soon: (t) => dueState(t) === 'soon',
 }
 
 export function TasksTab({ event, canManage, initialTask, isOwner = false, onOpenPlan, showStaff = false, canReview = false }: { event: EventRecord; canManage: boolean; initialTask?: string; isOwner?: boolean; onOpenPlan?: () => void; showStaff?: boolean; canReview?: boolean }) {
@@ -63,7 +65,8 @@ export function TasksTab({ event, canManage, initialTask, isOwner = false, onOpe
           { value: 'review', label: 'Chờ xác nhận', count: tasks.filter(FILTER.review).length },
           // Máy chủ ghi vấn đề ở tab Vấn đề, không đổi trạng thái công việc ⇒ chỉ dữ liệu mẫu có bộ lọc này
           ...(apiMode ? [] : [{ value: 'issue' as Filter, label: 'Gặp vấn đề', count: tasks.filter(FILTER.issue).length }]),
-          { value: 'overdue', label: 'Trễ hạn', count: tasks.filter(FILTER.overdue).length },
+          { value: 'soon', label: 'Sắp đến hạn', count: tasks.filter(FILTER.soon).length },
+          { value: 'overdue', label: 'Quá hạn', count: tasks.filter(FILTER.overdue).length },
         ]} />
         {planEditable && <Button icon={<Plus className="size-4" />} onClick={() => setForm({})}>Thêm công việc</Button>}
       </div>
@@ -104,13 +107,12 @@ export function TasksTab({ event, canManage, initialTask, isOwner = false, onOpe
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                   {list.map((task) => {
-                    const overdue = isOverdue(task)
                     const lead = task.lead_id ?? task.assignee_ids[0]
                     const others = task.assignee_ids.filter((id) => id !== lead)
                     const sub = task.checklist_total ?? 0
                     const comments = task.comment_count ?? task.comments.length
                     return (
-                      <tr key={task.id} onClick={() => setOpenTask(task.id)} {...rowKeyProps(() => setOpenTask(task.id))} className="cursor-pointer transition hover:bg-slate-50">
+                      <tr key={task.id} onClick={() => setOpenTask(task.id)} {...rowKeyProps(() => setOpenTask(task.id))} className={cn('cursor-pointer transition', DUE_ROW[dueState(task)])}>
                         <td className="py-3 pl-5 pr-2 align-top text-xs font-medium tabular-nums text-slate-500">{groupIndex + 1}.{all.indexOf(task) + 1}</td>
                         <td className="stack-main px-3 py-3 align-top">
                           <span className={cn('flex items-center gap-1.5 font-medium', task.status === 'DONE' ? 'text-slate-500 line-through decoration-slate-300' : 'text-slate-900')}>
@@ -126,8 +128,8 @@ export function TasksTab({ event, canManage, initialTask, isOwner = false, onOpe
                           )}
                         </td>
                         <td data-label="Thời gian" className="whitespace-nowrap px-3 py-3 align-top text-xs text-slate-600">
-                          <span>{date(task.start_date)} → <span className={cn(overdue && 'font-semibold text-red-600')}>{date(task.due_date)}</span>
-                          {overdue && <span className="block text-red-600">Trễ hạn</span>}</span>
+                          <span className="flex flex-col gap-1"><span className="text-slate-500">Từ {date(task.start_date)}</span><DueTag task={task} />
+                          </span>
                         </td>
                         <td data-label="Phụ trách" className="px-3 py-3 align-top">
                           {lead ? (

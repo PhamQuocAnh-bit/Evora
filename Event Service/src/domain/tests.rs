@@ -172,7 +172,7 @@ fn plan_task(phase_id: Option<Uuid>, resources: usize) -> EventTask {
     EventTask {
         id: Uuid::new_v4(), event_id: Uuid::new_v4(), title: "Dựng sân khấu".into(), description: None, phase: "before_event".into(),
         priority: "high".into(), due_date: Some(now + chrono::Duration::days(2)), progress_percent: 0, status: TaskStatus::Todo,
-        is_customer_visible: false, assignee_ids: vec![], created_by: Uuid::new_v4(), created_at: now, updated_at: now,
+        is_customer_visible: false, customer_output: None, assignee_ids: vec![], created_by: Uuid::new_v4(), created_at: now, updated_at: now,
         phase_id, phase_name: None, phase_order: None, checklist_total: 0, comment_count: 0, checklist_done: 0, planned_start_at: Some(now), is_overdue: false, display_status: String::new(),
         estimated_hours: None, deliverable: None, plan_note: None, predecessor_ids: vec![], lead_id: Some(Uuid::new_v4()), quotation_item_id: None, requires_evidence: true,
         planned_resources: (0..resources).map(|_| PlannedResource { kind: ResourceType::Personnel, name: "Kỹ thuật".into(), quantity: 2, unit: "người".into(), note: None }).collect(),

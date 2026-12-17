@@ -45,6 +45,7 @@ mod costs;
 mod payments;
 mod closure;
 mod task_comments;
+mod event_reports;
 
 #[async_trait]
 impl EventRepository for PgEventRepository {
@@ -150,8 +151,41 @@ impl EventRepository for PgEventRepository {
     async fn service_scope(&self, event_id: Uuid) -> Result<Vec<ServiceScopeItem>, EventError> {
         PgEventRepository::service_scope(self, event_id).await
     }
-    async fn complete_event(&self, event_id: Uuid, actor: Uuid, note: &str, money: ClosureMoney, warnings: &[String], outbox: Outbox<'_, Event>) -> Result<Event, EventError> {
-        PgEventRepository::complete_event(self, event_id, actor, note, money, warnings, outbox).await
+    async fn complete_event(&self, event_id: Uuid, actor: Uuid, note: &str, money: ClosureMoney, warnings: &[String], snapshot: &serde_json::Value, outbox: Outbox<'_, Event>) -> Result<Event, EventError> {
+        PgEventRepository::complete_event(self, event_id, actor, note, money, warnings, snapshot, outbox).await
+    }
+    async fn event_report(&self, event_id: Uuid) -> Result<Option<EventReport>, EventError> {
+        PgEventRepository::event_report(self, event_id).await
+    }
+    async fn save_event_report(&self, event_id: Uuid, actor: Uuid, content: &ReportContent) -> Result<EventReport, EventError> {
+        PgEventRepository::save_event_report(self, event_id, actor, content).await
+    }
+    async fn move_event_report(&self, event_id: Uuid, actor: Uuid, to: &str, note: Option<String>, outbox: Outbox<'_, EventReport>) -> Result<EventReport, EventError> {
+        PgEventRepository::move_event_report(self, event_id, actor, to, note, outbox).await
+    }
+    async fn report_tasks(&self, event_id: Uuid) -> Result<Vec<TaskFact>, EventError> {
+        PgEventRepository::report_tasks(self, event_id).await
+    }
+    async fn report_counts(&self, event_id: Uuid) -> Result<ReportCounts, EventError> {
+        PgEventRepository::report_counts(self, event_id).await
+    }
+    async fn task_estimates(&self, event_id: Uuid, task: Option<Uuid>) -> Result<Vec<TaskEstimate>, EventError> {
+        PgEventRepository::task_estimates(self, event_id, task).await
+    }
+    async fn get_task_estimate(&self, id: Uuid) -> Result<TaskEstimate, EventError> {
+        PgEventRepository::get_task_estimate(self, id).await
+    }
+    async fn suggest_estimate(&self, task_id: Uuid) -> Result<Option<EstimateSuggestion>, EventError> {
+        PgEventRepository::suggest_estimate(self, task_id).await
+    }
+    async fn insert_task_estimate(&self, event_id: Uuid, task_id: Uuid, actor: Uuid, input: &NewTaskEstimate, amount: i64, approved: bool, outbox: Outbox<'_, TaskEstimate>) -> Result<TaskEstimate, EventError> {
+        PgEventRepository::insert_task_estimate(self, event_id, task_id, actor, input, amount, approved, outbox).await
+    }
+    async fn review_task_estimate(&self, id: Uuid, actor: Uuid, approve: bool, reason: Option<String>, outbox: Outbox<'_, TaskEstimate>) -> Result<TaskEstimate, EventError> {
+        PgEventRepository::review_task_estimate(self, id, actor, approve, reason, outbox).await
+    }
+    async fn share_task(&self, task_id: Uuid, visible: bool, output: Option<String>) -> Result<(), EventError> {
+        PgEventRepository::share_task(self, task_id, visible, output).await
     }
     async fn get_installment(&self, id: Uuid) -> Result<Installment, EventError> {
         PgEventRepository::get_installment(self, id).await

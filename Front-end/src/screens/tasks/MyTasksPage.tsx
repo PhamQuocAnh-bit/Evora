@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { CalendarDays, Flag, KanbanSquare, List, MessageSquare, Paperclip } from 'lucide-react'
+import { Flag, KanbanSquare, List, MessageSquare, Paperclip } from 'lucide-react'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Badge, StatusBadge, toneClasses } from '../../components/ui/Badge'
 import { Card, EmptyState, Progress } from '../../components/ui/Card'
 import { DataTable } from '../../components/ui/DataTable'
 import { SearchInput, Select } from '../../components/ui/Form'
+import { DUE_ROW, dueState, DueTag } from '../../components/ui/DueTag'
 import { PRIORITY, TASK_PHASE, TASK_STATUS } from '../../constants/status'
 import { toTask } from '../../data/api/mapping'
 import { taskApi } from '../../data/api/tasks'
-import { isOverdue } from '../../data/selectors'
 import { useCurrentUser, useStore } from '../../data/store'
 import type { EventTask, TaskStatus } from '../../types/models'
-import { cn, date, daysUntil, normalize } from '../../utils/format'
+import { cn, normalize } from '../../utils/format'
 import { TaskDrawer } from './TaskDrawer'
 
 const COLUMNS: TaskStatus[] = ['ASSIGNED', 'IN_PROGRESS', 'REVIEW', 'ISSUE', 'DONE']
@@ -85,20 +85,16 @@ export function MyTasksPage() {
                 <div className="flex-1 space-y-2.5 px-2 pb-3">
                   {!list.length && <p className="rounded-lg border border-dashed border-slate-300 px-3 py-6 text-center text-xs text-slate-500">Trống</p>}
                   {list.map((task) => {
-                    const overdue = isOverdue(task)
-                    const left = daysUntil(task.due_date)
                     return (
-                      <button key={task.id} onClick={() => setOpenTask(task.id)} className="block w-full rounded-lg border border-slate-200 bg-white p-3.5 text-left shadow-card transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-pop">
+                      <button key={task.id} onClick={() => setOpenTask(task.id)} className={cn('block w-full rounded-lg border border-slate-200 p-3.5 text-left shadow-card transition hover:border-brand-300', ['overdue', 'soon'].includes(dueState(task)) ? DUE_ROW[dueState(task)] : 'bg-white')}>
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[11px] font-medium text-slate-500">{eventName(task)} · {TASK_PHASE[task.phase]}</span>
-                          <span className="flex items-center gap-1">{overdue && <Badge tone="red" dot={false} className="px-1.5 py-0 text-[11px]">Trễ hạn</Badge>}{task.flagged && <Flag className="size-3.5 fill-red-500 text-red-500" />}</span>
+                          {task.flagged && <Flag className="size-3.5 fill-red-500 text-red-500" />}
                         </div>
                         <p className="mt-1.5 text-sm leading-snug font-medium text-slate-900">{task.title}</p>
                         {status !== 'DONE' && <div className="mt-3"><Progress value={task.progress} size="sm" showLabel /></div>}
                         <div className="mt-3 flex items-center justify-between text-xs">
-                          <span className={cn('inline-flex items-center gap-1', overdue ? 'font-semibold text-red-600' : left <= 2 && status !== 'DONE' ? 'text-amber-600' : 'text-slate-500')}>
-                            <CalendarDays className="size-3.5" />{date(task.due_date)}
-                          </span>
+                          <DueTag task={task} />
                           <span className="flex items-center gap-2 text-slate-500">
                             {!!task.evidences.length && <span className="inline-flex items-center gap-0.5"><Paperclip className="size-3" />{task.evidences.length}</span>}
                             {!!task.comments.length && <span className="inline-flex items-center gap-0.5"><MessageSquare className="size-3" />{task.comments.length}</span>}
@@ -115,12 +111,12 @@ export function MyTasksPage() {
         </div>
       ) : (
         <Card>
-          <DataTable rows={tasks} rowKey={(r) => r.id} onRowClick={(r) => setOpenTask(r.id)} columns={[
+          <DataTable rows={tasks} rowKey={(r) => r.id} onRowClick={(r) => setOpenTask(r.id)} rowClass={(r) => DUE_ROW[dueState(r)]} columns={[
             { key: 'title', header: 'Công việc', sort: (r) => r.title, cell: (r) => <div><p className="font-medium text-slate-900">{r.title}</p><p className="text-xs text-slate-500">{eventName(r)} · {TASK_PHASE[r.phase]}</p></div> },
             { key: 'priority', header: 'Ưu tiên', cell: (r) => <Badge tone={PRIORITY[r.priority].tone} dot={false}>{PRIORITY[r.priority].label}</Badge>, hideOnMobile: true },
-            { key: 'due', header: 'Hạn', sort: (r) => r.due_date, cell: (r) => <span className={cn(isOverdue(r) && 'font-semibold text-red-600')}>{date(r.due_date)}</span> },
+            { key: 'due', header: 'Hạn', sort: (r) => r.due_date, cell: (r) => <DueTag task={r} /> },
             { key: 'progress', header: 'Tiến độ', sort: (r) => r.progress, cell: (r) => <div className="w-28"><Progress value={r.progress} size="sm" showLabel /></div>, hideOnMobile: true },
-            { key: 'status', header: 'Trạng thái', sort: (r) => r.status, cell: (r) => <span className="flex flex-wrap items-center gap-1"><StatusBadge map={TASK_STATUS} value={r.status} />{isOverdue(r) && <Badge tone="red" dot={false}>Trễ hạn</Badge>}</span> },
+            { key: 'status', header: 'Trạng thái', sort: (r) => r.status, cell: (r) => <span className="flex flex-wrap items-center gap-1"><StatusBadge map={TASK_STATUS} value={r.status} /></span> },
           ]} />
         </Card>
       )}

@@ -28,7 +28,7 @@ import { SummaryTab } from './tabs/SummaryTab'
 import { TasksTab } from './tabs/TasksTab'
 import { ProgressFollowUps, type FollowUp } from './tabs/ProgressFollowUps'
 import { IssuesApiTab } from './tabs/IssuesApiTab'
-import { CompletionApiTab } from './tabs/CompletionApiTab'
+import { EventReportTab } from './tabs/EventReportTab'
 import { EventUpdatesPanel } from './EventUpdates'
 import { opsApi, type ApiCostEstimate } from '../../data/api/operations'
 
@@ -131,7 +131,7 @@ export function EventDetailPage() {
       {/* UC-10: Chờ phân công → (giao người ở tab công việc) → Hoàn tất phân công → Đã phân công → Bắt đầu triển khai */}
       {isOwner && event.status === 'ASSIGNED' && <Button variant="success" icon={<CheckCircle2 className="size-4" />} disabled={unassigned > 0} title={unassigned ? `Còn ${unassigned} công việc chưa giao người thực hiện` : undefined} onClick={() => setPending(T.staffing)}>Hoàn tất phân công</Button>}
       {(isOwner || isManager) && event.status === 'STAFFED' && <Button icon={<Play className="size-4" />} disabled={unassigned > 0} title={unassigned ? `Còn ${unassigned} công việc chưa giao người thực hiện` : undefined} onClick={() => setPending(T.start)}>Bắt đầu triển khai</Button>}
-      {isOwner && event.status === 'IN_PROGRESS' && <Button variant={new Date(event.start_time) > new Date() ? 'secondary' : 'success'} icon={<CheckCircle2 className="size-4" />} onClick={() => setTab('summary')}>Tổng kết & hoàn tất</Button>}
+      {isOwner && event.status === 'IN_PROGRESS' && <Button variant={new Date(event.start_time) > new Date() ? 'secondary' : 'success'} icon={<CheckCircle2 className="size-4" />} onClick={() => setTab('summary')}>Báo cáo tổng kết</Button>}
     </>
   )
 
@@ -142,7 +142,7 @@ export function EventDetailPage() {
     ...(!isCustomer ? [{ value: 'issues' as Tab, label: 'Vấn đề', count: openIssues || undefined }] : []),
     { value: 'history' as Tab, label: 'Lịch sử & tài liệu' },
     ...(api.apiMode && !isCustomer ? [{ value: 'updates' as Tab, label: 'Bản tin khách' }] : []),
-    ...(showFinance || event.status === 'COMPLETED' ? [{ value: 'summary' as Tab, label: 'Tổng kết' }] : []),
+    ...(showFinance || event.status === 'COMPLETED' ? [{ value: 'summary' as Tab, label: 'Báo cáo' }] : []),
   ]
 
   return (
@@ -202,7 +202,7 @@ export function EventDetailPage() {
       {tab === 'issues' && !isCustomer && (api.apiMode ? <IssuesApiTab event={event} canManage={isOwner || isManager} initialIssue={linkedIssue} /> : <IssuesTab event={event} canManage={isOwner} />)}
       {tab === 'history' && <HistoryTab event={event} />}
       {tab === 'updates' && api.apiMode && !isCustomer && <EventUpdatesPanel eventId={event.id} canPost={(isOwner || isManager) && event.status !== 'CANCELLED'} />}
-      {tab === 'summary' && (api.apiMode && (isOwner || isManager) ? <CompletionApiTab event={event} canManage={isOwner || isManager} onCompleted={() => void reload()} /> : <SummaryTab event={event} canManage={isOwner} showFinance={showFinance} />)}
+      {tab === 'summary' && (api.apiMode && (isOwner || isManager) ? <EventReportTab key={event.id} event={event} onCompleted={() => void reload()} /> : <SummaryTab event={event} canManage={isOwner} showFinance={showFinance} />)}
 
       <ConfirmDialog open={!!pending} onClose={() => { setPending(null); setReason('') }} onConfirm={run} blocked={!!pending?.needReason && !reason.trim() && 'Vui lòng nhập lý do.'} tone={pending?.tone} title={pending?.title ?? ''} message={pending?.message} confirmLabel={pending?.label}>
         {pending?.needReason && <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do *" aria-label="Lý do" />}

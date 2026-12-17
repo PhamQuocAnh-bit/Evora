@@ -170,7 +170,15 @@ pub fn router(cases: Arc<EventUseCases>, identity: Arc<dyn IdentityProvider>, in
         .route("/events/{id}/updates", get(list_event_updates).post(post_event_update))
         .route("/events/{id}/tracking", get(event_tracking))
         .route("/events/{id}/closure-check", get(closure_check))
-        .route("/events/{id}/complete", post(complete_event))
+        // Đóng sự kiện = quản lý chung duyệt báo cáo tổng kết
+        .route("/events/{id}/report", get(event_report).put(save_event_report))
+        .route("/events/{id}/report/submit", post(submit_event_report))
+        .route("/events/{id}/report/review", post(review_event_report))
+        .route("/events/{id}/customer-report", get(customer_report))
+        .route("/events/{id}/task-estimates", get(event_estimates))
+        .route("/tasks/{id}/estimates", get(task_estimates).post(propose_estimate))
+        .route("/task-estimates/{id}/review", post(review_estimate))
+        .route("/tasks/{id}/output", get(task_output).put(share_task))
         .route_layer(middleware::from_fn_with_state(state.clone(), authenticate))
         .with_state(state);
     Router::new().merge(public).merge(protected)
@@ -196,6 +204,7 @@ include!("http/costs.inc");
 include!("http/payments.inc");
 include!("http/closure.inc");
 include!("http/task_comments.inc");
+include!("http/event_reports.inc");
 
 fn map_error(e: EventError) -> ApiError {
     let details = match &e {

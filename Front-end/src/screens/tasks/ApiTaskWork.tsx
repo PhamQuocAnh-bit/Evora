@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ChevronDown, RefreshCw } from 'lucide-react'
+import { AlertTriangle, ChevronDown, RefreshCw } from 'lucide-react'
 import { can, PERM } from '../../app/permissions'
 import { Button } from '../../components/ui/Button'
 import { Alert, Progress } from '../../components/ui/Card'
@@ -9,6 +9,8 @@ import { dateTime } from '../../utils/format'
 import { TaskHistory } from './TaskHistory'
 import { TaskManagerPanel } from './TaskManagerPanel'
 import { TaskReview } from './TaskReview'
+import { TaskOutputPanel } from './TaskOutputPanel'
+import { submittedReport } from './useTaskWork'
 import { TaskStaffPanel } from './TaskStaffPanel'
 import { TaskChecklist } from './TaskChecklist'
 import { TaskLayout, TaskProps, type TaskProp } from './TaskLayout'
@@ -49,7 +51,9 @@ export function ApiTaskWork({ taskId, baseProps = [], description, extras }: { t
 
   const main = (
     <>
-      {detail.display_status === 'overdue' && <Alert tone="red">Công việc đã quá thời hạn và chưa hoàn thành.</Alert>}
+      {detail.display_status === 'overdue' && (
+        <p className="flex items-center gap-2 rounded-lg bg-red-600 px-4 py-3 text-sm font-semibold text-white"><AlertTriangle className="size-5 shrink-0" />Công việc đã quá hạn{detail.due_date && ` từ ${dateTime(detail.due_date)}`}</p>
+      )}
       {!eventActive && detail.status !== 'done' && <Alert tone="amber">Sự kiện chưa ở giai đoạn thực hiện (chưa hoàn tất phân công, tạm dừng hoặc đã kết thúc) – chưa thao tác được.</Alert>}
       {description && <p className="whitespace-pre-line rounded-lg bg-slate-50 p-4 text-sm text-slate-700">{description}</p>}
 
@@ -63,6 +67,7 @@ export function ApiTaskWork({ taskId, baseProps = [], description, extras }: { t
         <TaskManagerPanel key={detail.assignee_ids.join(',')} detail={detail} onChanged={refresh} />
       )}
       <TaskReview key={`review-${detail.status}`} detail={detail} updates={work.updates} files={work.files} filesError={work.filesError} canReview={canReview && eventActive} onChanged={refresh} />
+      {canReview && detail.event_status !== 'cancelled' && <TaskOutputPanel key={`output-${detail.id}`} taskId={detail.id} files={work.files} suggested={submittedReport(work.updates)?.result} onChanged={refresh} />}
       {extras}
 
       {/* Lịch sử thu gọn mặc định – mở khi cần tra cứu */}

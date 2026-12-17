@@ -40,15 +40,6 @@ pub struct EventClosure {
     pub previous_status: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
-pub struct CompleteEvent {
-    #[serde(default)]
-    pub note: Option<String>,
-    /// Q-T501-4: "Tôi đã xem các cảnh báo" – bắt buộc khi còn cảnh báo
-    #[serde(default)]
-    pub acknowledge_warnings: bool,
-}
-
 /// Số liệu tài chính chốt lúc hoàn tất
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ClosureMoney {
@@ -159,6 +150,16 @@ pub struct ServiceScopeItem {
     pub total_price: i64,
     /// Chi tiết setup / nhân sự / vật tư của hạng mục (khách đã thấy ở báo giá)
     pub details: serde_json::Value,
+}
+
+impl ServiceScopeItem {
+    /// Khách chỉ thấy dòng chi tiết được đánh dấu cho khách xem
+    pub fn customer_view(mut self) -> Self {
+        if let Some(rows) = self.details.as_array_mut() {
+            rows.retain(|d| d.get("customer_visible").and_then(serde_json::Value::as_bool).unwrap_or(false));
+        }
+        self
+    }
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]

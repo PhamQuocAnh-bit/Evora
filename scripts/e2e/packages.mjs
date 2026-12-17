@@ -53,7 +53,8 @@ check('Có 3 gói mẫu (HN-50, GALA-100, KT-80)', ['HN-50', 'GALA-100', 'KT-80'
 const hn = seeded.data.find((p) => p.code === 'HN-50')
 check('Giá trọn gói HN-50 = 61,7tr × 1,08', hn?.price_total, 66_636_000)
 check('CSKH không thấy giá vốn nội bộ', hn?.items.every((i) => i.unit_cost === undefined), true)
-check('Khách hàng không xem danh mục gói → 403', (await call(`${EV}/packages`, 'GET', null, customer)).status, 403)
+const shown = await call(`${EV}/packages`, 'GET', null, customer)
+check('Khách xem gói đang bán kèm giá, không có giá vốn và kế hoạch nội bộ', `${shown.status}/${shown.data?.some((p) => p.code === 'HN-50' && p.price_total === 66_636_000)}/${/unit_cost|cost_total/.test(JSON.stringify(shown.data))}/${shown.data?.every((p) => !(p.tasks ?? []).length)}`, '200/true/false/true')
 
 // ---- Soạn gói (Quản lý)
 const code = `E2E-${Date.now().toString(36).toUpperCase()}`

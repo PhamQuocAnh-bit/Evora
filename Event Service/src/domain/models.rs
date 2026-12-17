@@ -365,11 +365,12 @@ pub struct Quotation {
 }
 
 impl Quotation {
-    /// Khách hàng không được thấy giá vốn
+    /// Bản khách hàng: không có giá vốn; dòng chi tiết cách làm chỉ hiện khi được đánh dấu cho khách xem
     pub fn hide_costs(mut self) -> Self {
         self.cost_total = None;
         for item in &mut self.items {
             item.unit_cost = None;
+            item.details.retain(|d| d.customer_visible);
         }
         self
     }
@@ -485,6 +486,9 @@ pub struct EventTask {
     pub progress_percent: i16,
     pub status: TaskStatus,
     pub is_customer_visible: bool,
+    /// Kết quả quản lý đã công bố cho khách (None = chưa công bố)
+    #[serde(default)]
+    pub customer_output: Option<String>,
     #[serde(default)]
     pub assignee_ids: Vec<Uuid>,
     pub created_by: Uuid,
@@ -536,9 +540,13 @@ pub struct EventTask {
     pub display_status: String,
 }
 impl EventTask {
-    /// Bản khách hàng xem: bỏ ghi chú kế hoạch, nguồn lực, ước tính giờ, phụ thuộc và số việc con (thông tin nội bộ)
+    /// Bản khách hàng xem: chỉ kết quả – bỏ mô tả cách làm, người thực hiện, ghi chú kế hoạch, nguồn lực, ước tính giờ, phụ thuộc và số việc con (thông tin nội bộ)
     pub fn customer_view(mut self) -> Self {
         self.plan_note = None;
+        self.description = None;
+        self.deliverable = None;
+        self.assignee_ids = Vec::new();
+        self.lead_id = None;
         self.planned_resources = Vec::new();
         self.estimated_hours = None;
         self.predecessor_ids = Vec::new();
@@ -631,9 +639,6 @@ pub struct EventTransition {
     pub note: Option<String>,
     #[serde(skip)]
     pub expected: Option<EventStatus>,
-    /// T-501 (Q-T501-4): hoàn tất qua `PUT /events/{id}/status` – xác nhận đã xem cảnh báo
-    #[serde(default)]
-    pub acknowledge_warnings: bool,
 }
 
 /// Một lần đổi trạng thái của yêu cầu hoặc sự kiện

@@ -6,6 +6,8 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Tabs } from '../../components/ui/Tabs'
 import { DETAIL_KIND, type ApiPackage } from '../../data/api/operations'
+import { PdfButton } from '../../pdf/PdfButton'
+import { packagePdf } from '../../pdf/quotationPdf'
 import { quotationGroups } from '../../data/selectors'
 import { money, num } from '../../utils/format'
 import { PackageTaskTable } from './PackageTaskTable'
@@ -25,7 +27,7 @@ export function PackageDetailView({ pkg, onEdit }: { pkg: ApiPackage; onEdit?: (
   return (
     <>
       <PageHeader title={pkg.name} breadcrumbs={[{ label: 'Gói sự kiện', to: '/app/packages' }, { label: pkg.code }]}
-        actions={onEdit && <Button variant="secondary" icon={<Pencil className="size-4" />} onClick={onEdit}>Chỉnh sửa gói</Button>} />
+        actions={<><PdfButton make={() => packagePdf(pkg)}>PDF bảng giá gửi khách</PdfButton>{onEdit && <Button variant="secondary" icon={<Pencil className="size-4" />} onClick={onEdit}>Chỉnh sửa gói</Button>}</>} />
 
       {/* Thông tin gói */}
       <Card className="mb-6 overflow-hidden">
@@ -83,7 +85,7 @@ export function PackageDetailView({ pkg, onEdit }: { pkg: ApiPackage; onEdit?: (
                       <td className="stack-main py-3 pr-3 pl-5">
                         <p className="font-medium text-slate-900">{i.item_name}</p>
                         {i.description && <p className="mt-0.5 text-xs text-slate-500">{i.description}</p>}
-                        {!!i.details?.length && <ul className="mt-1 space-y-0.5 text-xs text-slate-600">{i.details.map((d, k) => <li key={k}>+ <span className="text-slate-500">{DETAIL_KIND[d.kind]}:</span> {d.name}{d.quantity ? ` – ${d.quantity} ${d.unit ?? ''}` : ''}</li>)}</ul>}
+                        {!!i.details?.length && <ul className="mt-1 space-y-0.5 text-xs text-slate-600">{i.details.map((d, k) => <li key={k}>+ <span className="text-slate-500">{DETAIL_KIND[d.kind]}:</span> <span className={d.customer_visible ? 'text-slate-800' : undefined}>{d.name}</span>{d.quantity ? ` – ${d.quantity} ${d.unit ?? ''}` : ''}</li>)}</ul>}
                       </td>
                       <td className="stack-hide py-3 text-slate-600">{i.unit}</td>
                       <td data-label="Số lượng" className="py-3 text-right tabular-nums"><span>{num(i.quantity)}<span className="stack-only"> {i.unit}{i.days > 1 && ` × ${i.days} ngày`}</span></span></td>

@@ -1,5 +1,4 @@
 // T-501 / UC-17, UC-18 (T-502): bản tin cập nhật, theo dõi sự kiện (khách), tổng quan + hoàn tất sự kiện.
-import type { ApiEvent } from './contracts'
 import { http } from './http'
 import type { ApiFinanceCheck, ApiMilestone } from './operations'
 
@@ -31,5 +30,4 @@ export const closureApi = {
   postUpdate: (eventId: string, title: string, content: string) => http.post<ApiEventUpdate>('events', `/events/${eventId}/updates`, { title, content }),
   tracking: (eventId: string) => http.get<ApiTracking>('events', `/events/${eventId}/tracking`),
   check: (eventId: string) => http.get<ApiClosureCheck>('events', `/events/${eventId}/closure-check`),
-  complete: (eventId: string, note: string | undefined, acknowledgeWarnings: boolean) => http.post<ApiEvent>('events', `/events/${eventId}/complete`, { note, acknowledge_warnings: acknowledgeWarnings }),
 }

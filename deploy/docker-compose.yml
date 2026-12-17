@@ -1,0 +1,107 @@
+# Evora trên một máy chủ: 4 service + PostgreSQL + Caddy. Cấu hình ở deploy/.env (tạo bằng init-env.sh)
+name: evora
+
+x-service: &service
+  restart: unless-stopped
+  depends_on:
+    db: { condition: service_healthy }
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+x-common: &common
+  ACCESS_TOKEN_SECRET: ${ACCESS_TOKEN_SECRET:?chạy ./init-env.sh trước}
+  INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:?chạy ./init-env.sh trước}
+  CORS_ALLOWED_ORIGINS: https://${DOMAIN}
+  # Service chỉ nhận kết nối từ Caddy trong mạng nội bộ nên tin địa chỉ IP do Caddy gắn
+  TRUST_PROXY_HEADERS: "true"
+  RUST_LOG: info
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: evora
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?chạy ./init-env.sh trước}
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U evora]
+      interval: 5s
+      retries: 20
+    logging: *logging
+
+  identity:
+    <<: *service
+    image: ${IMAGE_PREFIX}-identity:${TAG:-latest}
+    environment:
+      <<: *common
+      DATABASE_URL: postgres://evora:${DB_PASSWORD}@db:5432/evora-identity
+      AUTH_ACCESS_TOKEN_SECRET: ${ACCESS_TOKEN_SECRET}
+      IDENTITY_BIND_ADDR: 0.0.0.0:8081
+      BOOTSTRAP_ADMIN_EMAILS: ${ADMIN_EMAIL}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USERNAME: ${SMTP_USERNAME}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      SMTP_FROM_NAME: Evora
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      FACEBOOK_APP_ID: ${FACEBOOK_APP_ID}
+      FACEBOOK_APP_SECRET: ${FACEBOOK_APP_SECRET}
+
+  event:
+    <<: *service
+    image: ${IMAGE_PREFIX}-event:${TAG:-latest}
+    environment:
+      <<: *common
+      DATABASE_URL: postgres://evora:${DB_PASSWORD}@db:5432/evora-event
+      BIND_ADDR: 0.0.0.0:8083
+      APP_PUBLIC_URL: https://${DOMAIN}
+      IDENTITY_INTERNAL_URL: http://identity:8081
+      FILE_INTERNAL_URL: http://file:8084
+      NOTIFICATION_INTERNAL_URL: http://notification:8085
+
+  file:
+    <<: *service
+    image: ${IMAGE_PREFIX}-file:${TAG:-latest}
+    environment:
+      <<: *common
+      DATABASE_URL: postgres://evora:${DB_PASSWORD}@db:5432/evora-file
+      BIND_ADDR: 0.0.0.0:8084
+      EVENT_INTERNAL_URL: http://event:8083
+      REQUEST_TIMEOUT_SECS: "60"
+      FILE_STORAGE_ENV: prod
+      # local: lưu trên máy chủ; s3: Cloudflare R2 / AWS S3
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      FILE_STORAGE_ROOT: /data
+      FILE_PUBLIC_BASE: /api/files
+      FILE_URL_SECRET: ${FILE_URL_SECRET:?chạy ./init-env.sh trước}
+      S3_PROVIDER: s3
+      S3_ENDPOINT: ${S3_ENDPOINT}
+      S3_BUCKET: ${S3_BUCKET}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+    volumes: [files:/data]
+
+  notification:
+    <<: *service
+    image: ${IMAGE_PREFIX}-notification:${TAG:-latest}
+    environment:
+      <<: *common
+      DATABASE_URL: postgres://evora:${DB_PASSWORD}@db:5432/evora-notification
+      BIND_ADDR: 0.0.0.0:8085
+
+  web:
+    image: ${IMAGE_PREFIX}-web:${TAG:-latest}
+    restart: unless-stopped
+    depends_on: [identity, event, file, notification]
+    environment: { DOMAIN: "${DOMAIN}" }
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: [caddy:/data]
+    logging: *logging
+
+volumes:
+  db:
+  files:
+  caddy:

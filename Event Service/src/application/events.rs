@@ -224,9 +224,9 @@ impl EventUseCases {
                 need_reason("tạm dừng sự kiện")?;
             }
             (Paused, InProgress) if !supervisor => return Err(EventError::Forbidden),
-            // UC-18 (T-501): đi chung luồng hoàn tất – đã qua giờ kết thúc, mọi việc xong, xác nhận cảnh báo, lưu event_closures
+            // Đóng sự kiện chỉ qua báo cáo tổng kết được quản lý chung duyệt (event_reports.rs)
             (InProgress, Completed) => {
-                return self.complete_event(p, id, CompleteEvent { note: note.clone(), acknowledge_warnings: input.acknowledge_warnings }).await;
+                return Err(EventError::Locked("Gửi báo cáo tổng kết ở tab Tổng kết – quản lý chung duyệt xong thì sự kiện tự đóng.".into()));
             }
             // Hủy: chỉ Quản lý, bắt buộc lý do
             (_, Cancelled) => {
