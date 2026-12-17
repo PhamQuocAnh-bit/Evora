@@ -1,7 +1,6 @@
 ﻿# Khởi động Identity (8081), Event (8083), File (8084) và Notification (8085) Service (hai service sau chỉ khi đã có .env);
-# -Gateway bật thêm Kong (8080).
 # Identity Service thay Auth Service + User Service (kiến trúc v2.0).
-# Dùng: powershell -ExecutionPolicy Bypass -File scripts\start-backend.ps1 [-Gateway] [-Test | -Demo] [-NoBuild]
+# Dùng: powershell -ExecutionPolicy Bypass -File scripts\start-backend.ps1 [-Test | -Demo] [-NoBuild]
 #   -Test    (T-704) chạy trên DB TEST (event-user-service-test, event-service-test, event-file-service-test): sinh
 #            .build\test-env\<Service>\.env (scripts/test-db.mjs prepare) và chạy service với thư mục làm việc đó.
 #            Cùng cổng 8081/8083/8084 ⇒ THAY bản dev đang chạy. Trở về dev: chạy lại script KHÔNG có -Test.
@@ -9,8 +8,8 @@
 #            (scripts/demo-db.mjs prepare). e2e TỪ CHỐI chạy ở chế độ này. Trở về dev: chạy lại script KHÔNG cờ.
 #   -NoBuild bỏ bước cargo build, chỉ bật lại exe đã build (chuyển dev ⇄ test trong vài giây).
 # Ghi .build\run\backend-mode.json (chế độ, DB, PID) – scripts/e2e/guard.mjs dùng để từ chối chạy e2e trên DB dev.
-# Yêu cầu: đã chạy `node scripts/setup-env.mjs --pg-password ...` để có file .env (và API Gateway\kong.yml).
-param([switch]$Gateway, [switch]$Test, [switch]$Demo, [switch]$NoBuild)
+# Yêu cầu: đã chạy `node scripts/setup-env.mjs --pg-password ...` để có file .env.
+param([switch]$Test, [switch]$Demo, [switch]$NoBuild)
 $ErrorActionPreference = 'Stop'
 if ($Test -and $Demo) { throw 'Chọn một trong -Test hoặc -Demo' }
 $root = Split-Path -Parent $PSScriptRoot
@@ -152,16 +151,4 @@ foreach ($svc in $services) {
     $health = Invoke-RestMethod "http://127.0.0.1:$($svc.Port)/health" -TimeoutSec 5
     Write-Host "✓ $($svc.Name): $($health.status)" -ForegroundColor Green
   } catch { Write-Host "✗ $($svc.Name) chưa phản hồi – xem log trong .build\tmp\*-run.log / *-run.err" -ForegroundColor Red }
-}
-
-if ($Gateway) {
-  $gatewayDir = Join-Path $root 'API Gateway'
-  if (-not (Test-Path (Join-Path $gatewayDir 'kong.yml'))) { throw "Thiếu API Gateway\kong.yml – chạy scripts/setup-env.mjs trước." }
-  docker compose -f (Join-Path $gatewayDir 'docker-compose.yml') up -d | Out-Host
-  if ($LASTEXITCODE -ne 0) { throw 'Không khởi động được Kong – kiểm tra Docker Desktop đang chạy' }
-  Start-Sleep -Seconds 5
-  try {
-    Invoke-RestMethod 'http://127.0.0.1:8100/status' -TimeoutSec 5 | Out-Null
-    Write-Host '✓ API Gateway (Kong): http://127.0.0.1:8080 – metrics tại http://127.0.0.1:8100/metrics' -ForegroundColor Green
-  } catch { Write-Host '✗ Kong chưa phản hồi – xem: docker compose -f "API Gateway\docker-compose.yml" logs kong' -ForegroundColor Red }
 }

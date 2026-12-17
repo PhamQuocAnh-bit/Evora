@@ -237,7 +237,6 @@ Khi triển khai thật, bỏ `OTP_DEV_LOG` và `OTP_DEV_FILE` khỏi `Identity 
   chốt chặn cuối khi tiếp nhận) – đủ cho 1 instance khi dev/demo. `REDIS_URL` trong `Event Service/.env` để **trống**.
 - `scripts\start-backend.ps1` **không gọi Docker** (đã bỏ bước bật container `evora-redis`). Không mở Docker Desktop cho Evora;
   máy dùng chung với dự án khác (GOFA) – **không** chạy bất kỳ lệnh `docker` nào (nhất là `prune`, `rm`, `compose down`).
-- Ngoại lệ duy nhất: cờ `-Gateway` (Kong qua `docker compose`) – chỉ dùng khi chủ đồ án yêu cầu trình diễn Gateway.
 - Cấu hình giữ xác minh: `HOLD_SECONDS`, `HOLD_MAX_EXTENSIONS` trong `Event Service/.env`.
 - Production nhiều instance: đặt `REDIS_URL` tới Redis riêng (ngoài máy dev) – Event tự dùng khi có.
 

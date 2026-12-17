@@ -3,9 +3,8 @@
 // Identity Service thay Auth Service + User Service (kiến trúc v2.0); hai thư mục cũ giữ lại đến khi nghiệm thu.
 // Dùng: node scripts/setup-env.mjs --pg-password <mật khẩu postgres> [--pg-host localhost:5432] [--pg-user postgres]
 //        [--identity-db event-identity-service] [--event-db event-management] [--file-db event-file-service]
-//        [--notification-db event-notification-service] [--gateway]
+//        [--notification-db event-notification-service]
 // Giữ nguyên secret đã có nếu chạy lại (không làm mất phiên đăng nhập hiện tại).
-// Luôn sinh API Gateway/kong.yml; --gateway cho front-end gọi qua Kong (http://127.0.0.1:8080) thay vì gọi thẳng service.
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -63,8 +62,7 @@ const seedPassword = readEnv(join(root, 'Front-end', '.env.local')).VITE_DEV_SEE
 const origins = 'http://localhost:5173,http://127.0.0.1:5173'
 // Dev: trình duyệt (qua proxy Vite) và lời gọi giữa các service cùng đến từ 127.0.0.1 nên nới giới hạn chung
 const devLimit = '3000'
-const useGateway = 'gateway' in args
-// Service chỉ lắng nghe 127.0.0.1 nên chỉ proxy cùng máy (Vite, Kong) gọi tới được – tin IP do proxy gắn vào X-Forwarded-For
+// Service chỉ lắng nghe 127.0.0.1 nên chỉ proxy cùng máy (Vite) gọi tới được – tin IP do proxy gắn vào X-Forwarded-For
 const trustProxy = 'true'
 
 const files = {
@@ -138,7 +136,7 @@ const files = {
     STORAGE_DRIVER: fileEnv.STORAGE_DRIVER ?? 'local',
     // Dấu "/" thay "\" (dotenvy coi "\t" là tab); thư mục nằm trong .build (không commit)
     FILE_STORAGE_ROOT: join(root, '.build', 'file-storage').replaceAll('\\', '/'),
-    // URL nội dung đã ký do File Service phục vụ, trình duyệt gọi qua proxy Vite / Kong
+    // URL nội dung đã ký do File Service phục vụ, trình duyệt gọi qua proxy Vite
     FILE_PUBLIC_BASE: '/api/files',
     FILE_URL_SECRET: fileUrlSecret,
     FILE_STORAGE_ENV: fileEnv.FILE_STORAGE_ENV ?? 'dev',
@@ -166,8 +164,6 @@ const files = {
     // Cùng client ID với Identity Service (trình duyệt xin token, Identity xác minh token đó)
     VITE_GOOGLE_CLIENT_ID: googleClientId,
     VITE_FACEBOOK_APP_ID: facebookAppId,
-    // Đọc trong vite.config.ts (không có tiền tố VITE_ nên không lọt vào bundle)
-    ...(useGateway ? { API_GATEWAY_URL: 'http://127.0.0.1:8080' } : {}),
   },
 }
 
@@ -179,11 +175,4 @@ for (const [file, values] of Object.entries(files)) {
   console.log(`✓ ${file}`)
 }
 
-// Kong dùng cùng secret với các service để kiểm tra chữ ký access token trước khi chuyển tiếp
-const kong = readFileSync(join(root, 'API Gateway', 'kong.template.yml'), 'utf8')
-  .replaceAll('{{ACCESS_TOKEN_SECRET}}', secret)
-  .replaceAll('{{CORS_ORIGINS}}', JSON.stringify(origins.split(',')))
-  .replaceAll('{{RATE_LIMIT_PER_MINUTE}}', devLimit)
-writeFileSync(join(root, 'API Gateway', 'kong.yml'), `# Sinh tự động bởi scripts/setup-env.mjs – KHÔNG commit file này\n${kong}`, { encoding: 'utf8', mode: 0o600 })
-console.log('✓ API Gateway/kong.yml')
 console.log('\nHoàn tất. Mật khẩu tài khoản mẫu (seed) nằm trong Front-end/.env.local → VITE_DEV_SEED_PASSWORD')
