@@ -13,6 +13,8 @@ function page<T extends Record<string, ComponentType>>(loader: () => Promise<T>,
 }
 
 const HomePage = page(() => import('../screens/public/HomePage'), 'HomePage')
+const PrivacyPage = page(() => import('../screens/public/LegalPages'), 'PrivacyPage')
+const TermsPage = page(() => import('../screens/public/LegalPages'), 'TermsPage')
 const LoginPage = page(() => import('../screens/auth/LoginPage'), 'LoginPage')
 const StaffLoginPage = page(() => import('../screens/auth/StaffLoginPage'), 'StaffLoginPage')
 const RegisterPage = page(() => import('../screens/auth/RegisterPage'), 'RegisterPage')
@@ -83,6 +85,8 @@ export const router = createBrowserRouter([{ ErrorBoundary: RouteError, children
     Component: PublicLayout,
     children: [
       { index: true, Component: HomePage },
+      { path: 'chinh-sach-bao-mat', Component: PrivacyPage },
+      { path: 'dieu-khoan', Component: TermsPage },
       // UC-01 2a: chưa đăng nhập ⇒ cổng khách hàng yêu cầu đăng nhập rồi đưa trở lại biểu mẫu
       { path: 'gui-yeu-cau', element: <Navigate to="/khach-hang/yeu-cau/moi" replace /> },
     ],

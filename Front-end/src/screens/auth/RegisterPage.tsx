@@ -77,7 +77,7 @@ export function RegisterPage() {
           ))}
         </ul>
         <p className="text-xs text-slate-400">
-          Bằng việc tiếp tục, bạn đồng ý với <a href="#" className="font-medium text-brand-600">Điều khoản</a> và <a href="#" className="font-medium text-brand-600">Chính sách bảo mật</a> của Evora.
+          Bằng việc tiếp tục, bạn đồng ý với <Link to="/dieu-khoan" className="font-medium text-brand-600">Điều khoản</Link> và <Link to="/chinh-sach-bao-mat" className="font-medium text-brand-600">Chính sách bảo mật</Link> của Evora.
         </p>
       </div>
     </AuthLayout>
