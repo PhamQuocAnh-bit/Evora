@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { Plus, Save, Trash2 } from 'lucide-react'
+import { Save } from 'lucide-react'
 import { PageHeader } from '../../components/layout/PageHeader'
-import { Button, IconButton } from '../../components/ui/Button'
+import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { ChecklistTable } from '../../components/ui/Choice'
 import { Checkbox, Field, Input, Select, Textarea } from '../../components/ui/Form'
 import { useToast } from '../../components/ui/Toast'
 import { EVENT_TYPES, SERVICE_GROUPS } from '../../constants/status'
-import { packageApi, type ApiPackage, type ApiPackageTask, type PackagePayload } from '../../data/api/operations'
+import { packageApi, type ApiPackage, type PackagePayload } from '../../data/api/operations'
 import { quotationBreakdown } from '../../data/selectors'
 import { useCurrentUser } from '../../data/store'
 import type { QuotationItem } from '../../types/models'
@@ -16,13 +16,9 @@ import { money, uid } from '../../utils/format'
 import { orderByGroup, QuotationItemsEditor } from '../quotations/QuotationItemsEditor'
 import { canManagePackages, durationLabel } from './packageUtils'
 import { PackageDetailView } from './PackageDetailView'
+import { PackageTasksEditor, type PackageTaskDraft } from './PackageTasksEditor'
 
-const PRIORITIES = [{ value: 'high', label: 'Cao' }, { value: 'medium', label: 'Trung bình' }, { value: 'low', label: 'Thấp' }]
-
-interface TaskDraft extends ApiPackageTask { key: string }
-const newTask = (phase = 'Chuẩn bị'): TaskDraft => ({ key: uid('pt'), phase_name: phase, title: '', description: null, start_offset_days: -7, due_offset_days: -3, priority: 'medium', estimated_hours: null, deliverable: null, planned_resources: [{ type: 'personnel', name: 'Điều phối', quantity: 1, unit: 'người' }] })
 const toItems = (p: ApiPackage): QuotationItem[] => p.items.map((i) => ({ id: uid('qi'), name: i.item_name, description: i.description ?? undefined, unit: i.unit ?? 'Gói', quantity: i.quantity, days: i.days, unit_price: i.unit_price, unit_cost: i.unit_cost ?? 0, category: i.category ?? undefined, details: i.details ?? [], note: i.note ?? undefined }))
-const offsetLabel = (d: number) => (d === 0 ? 'ngày tổ chức' : d < 0 ? `${-d} ngày trước` : `${d} ngày sau`)
 
 /** Soạn gói (Quản lý / admin) hoặc xem chi tiết gói (CSKH) */
 export function PackageEditorPage() {
@@ -43,7 +39,7 @@ export function PackageEditorPage() {
   const [active, setActive] = useState(true)
   const [sortOrder, setSortOrder] = useState(0)
   const [items, setItems] = useState<QuotationItem[]>([])
-  const [tasks, setTasks] = useState<TaskDraft[]>([newTask()])
+  const [tasks, setTasks] = useState<PackageTaskDraft[]>([])
   const [busy, setBusy] = useState(false)
   // Có id: mặc định xem gói (thông tin + báo giá + công việc); Quản lý bấm "Chỉnh sửa" mới mở form
   const [pkg, setPkg] = useState<ApiPackage | null>(null)
@@ -54,21 +50,23 @@ export function PackageEditorPage() {
     packageApi.get(id).then((p) => {
       setPkg(p)
       setCode(p.code); setName(p.name); setEventType(p.event_type); setDescription(p.description ?? ''); setGuests(String(p.guest_count)); setHours(String(p.duration_hours))
-      setVat(String(p.vat_rate)); setGroups(p.service_groups); setActive(p.is_active); setSortOrder(p.sort_order); setItems(toItems(p))
-      setTasks(p.tasks.map((t) => ({ ...t, key: uid('pt') })))
+      setVat(String(p.vat_rate)); setGroups(p.service_groups); setActive(p.is_active); setSortOrder(p.sort_order); 
+      const loadedItems = toItems(p)
+      setItems(loadedItems)
+      setTasks(p.tasks.map((t) => ({ ...t, key: uid('pt'), itemId: loadedItems[p.items.findIndex((i) => i.line_no === t.item_line_no)]?.id ?? '' })))
       setLoaded(true)
     }).catch((e: Error) => { toast.error('Không tải được gói', e.message); navigate('/app/packages') })
   }, [id, navigate, toast])
 
   const breakdown = quotationBreakdown({ items, discount: 0, vat_rate: Number(vat) })
-  const setTask = (key: string, patch: Partial<TaskDraft>) => setTasks((list) => list.map((t) => (t.key === key ? { ...t, ...patch } : t)))
 
   const save = async () => {
+    const ordered = orderByGroup(items)
     const payload: PackagePayload = {
       code: code.trim(), name: name.trim(), event_type: eventType, description: description.trim() || undefined, guest_count: Number(guests) || 0,
       duration_hours: Number(hours) || 0, vat_rate: Number(vat), service_groups: groups, is_active: active, sort_order: sortOrder,
-      items: orderByGroup(items).map((i) => ({ item_name: i.name.trim(), description: i.description, quantity: i.quantity, unit_price: i.unit_price, unit: i.unit, note: i.note, category: i.category?.trim() || undefined, days: i.days ?? 1, unit_cost: i.unit_cost ?? 0, details: (i.details ?? []).filter((d) => d.name.trim()) })),
-      tasks: tasks.filter((t) => t.title.trim()).map(({ key: _key, ...t }) => ({ ...t, title: t.title.trim(), id: undefined })),
+      items: ordered.map((i) => ({ item_name: i.name.trim(), description: i.description, quantity: i.quantity, unit_price: i.unit_price, unit: i.unit, note: i.note, category: i.category?.trim() || undefined, days: i.days ?? 1, unit_cost: i.unit_cost ?? 0, details: (i.details ?? []).filter((d) => d.name.trim()) })),
+      tasks: tasks.filter((t) => t.title.trim()).map(({ key: _key, itemId, ...t }) => ({ ...t, title: t.title.trim(), id: undefined, item_line_no: ordered.findIndex((i) => i.id === itemId) + 1 || null })),
     }
     setBusy(true)
     try {
@@ -117,34 +115,7 @@ export function PackageEditorPage() {
 
           <fieldset disabled={!editable}><QuotationItemsEditor items={items} setItems={setItems} revisionFor={() => []} showCost={editable} /></fieldset>
 
-          <Card>
-            <CardHeader title="Công việc cần làm" description={`${tasks.length} công việc – ngày tính theo ngày tổ chức sự kiện`}
-              action={editable && <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => setTasks((l) => [...l, newTask(l.at(-1)?.phase_name)])}>Thêm công việc</Button>} />
-            <fieldset disabled={!editable} className="scrollbar-thin overflow-x-auto">
-              <table className="stack-table w-full min-w-[900px] text-sm">
-                <thead className="bg-slate-50 text-xs font-semibold text-slate-500 uppercase">
-                  <tr><th className="w-40 px-2 py-2 text-left">Giai đoạn</th><th className="px-2 py-2 text-left">Công việc · kết quả bàn giao</th><th className="w-28 px-2 py-2 text-left">Bắt đầu</th><th className="w-28 px-2 py-2 text-left">Hạn</th><th className="w-32 px-2 py-2 text-left">Ưu tiên</th><th className="w-20 px-2 py-2 text-left">Giờ</th><th className="w-10" /></tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {tasks.map((t) => (
-                    <tr key={t.key} className="align-top">
-                      <td data-label="Giai đoạn" className="stack-half px-2 py-2"><Input value={t.phase_name} onChange={(e) => setTask(t.key, { phase_name: e.target.value })} aria-label="Giai đoạn" /></td>
-                      <td className="stack-main space-y-1 px-2 py-2">
-                        <Input value={t.title} onChange={(e) => setTask(t.key, { title: e.target.value })} placeholder="Tên công việc *" aria-label="Tên công việc" />
-                        <Input value={t.deliverable ?? ''} onChange={(e) => setTask(t.key, { deliverable: e.target.value || null })} placeholder="Kết quả cần bàn giao" className="h-7 text-xs" aria-label="Kết quả bàn giao" />
-                      </td>
-                      <td data-label="Bắt đầu (ngày)" className="stack-half px-2 py-2"><Input type="number" value={t.start_offset_days} onChange={(e) => setTask(t.key, { start_offset_days: Number(e.target.value) })} aria-label="Bắt đầu (ngày so với ngày tổ chức)" /><p className="mt-1 text-[11px] text-slate-500">{offsetLabel(t.start_offset_days)}</p></td>
-                      <td data-label="Hạn (ngày)" className="stack-half px-2 py-2"><Input type="number" value={t.due_offset_days} onChange={(e) => setTask(t.key, { due_offset_days: Number(e.target.value) })} aria-label="Hạn (ngày so với ngày tổ chức)" /><p className="mt-1 text-[11px] text-slate-500">{offsetLabel(t.due_offset_days)}</p></td>
-                      <td data-label="Ưu tiên" className="stack-half px-2 py-2"><Select value={t.priority} onChange={(e) => setTask(t.key, { priority: e.target.value as TaskDraft['priority'] })} options={PRIORITIES} aria-label="Ưu tiên" /></td>
-                      <td data-label="Giờ ước tính" className="stack-half px-2 py-2"><Input inputMode="numeric" value={t.estimated_hours ?? ''} onChange={(e) => setTask(t.key, { estimated_hours: Number(e.target.value.replace(/\D/g, '')) || null })} aria-label="Giờ ước tính" /></td>
-                      <td className="pt-2 pr-2">{editable && <IconButton label="Xóa công việc" size="sm" onClick={() => setTasks((l) => l.filter((x) => x.key !== t.key))}><Trash2 className="size-4" /></IconButton>}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </fieldset>
-            <p className="px-5 py-3 text-xs text-slate-500">Số âm = trước ngày tổ chức, 0 = trong ngày tổ chức, số dương = sau sự kiện. Khi lập kế hoạch, hệ thống quy đổi theo ngày tổ chức thực tế.</p>
-          </Card>
+          <PackageTasksEditor items={items} tasks={tasks} onChange={setTasks} />
         </div>
 
         <aside>

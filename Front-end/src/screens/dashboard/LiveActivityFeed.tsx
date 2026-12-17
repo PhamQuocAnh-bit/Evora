@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { AlertTriangle, History, RefreshCw } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { Avatar, Card, CardHeader, EmptyState } from '../../components/ui/Card'
+import { Select } from '../../components/ui/Form'
 import { EVENT_STATUS, QUOTATION_STATUS, REQUEST_STATUS, TASK_STATUS } from '../../constants/status'
 import type { ApiActivity } from '../../data/api/contracts'
 import { reportApi } from '../../data/api/endpoints'
@@ -71,32 +72,39 @@ export function actorName(data: AppData, item: ApiActivity) {
   return item.entity_type === 'event_request' || item.entity_type === 'quotation' ? 'Khách hàng' : 'Người dùng'
 }
 
+const TYPES: Record<string, string> = {
+  event_request: 'Hồ sơ yêu cầu', quotation: 'Báo giá', event: 'Sự kiện', event_plan: 'Kế hoạch', task: 'Công việc', payment_installment: 'Thanh toán', issue: 'Vấn đề',
+}
+
 /** T-703: "Hoạt động gần đây" từ `GET /reports/activity` (status_histories) – Quản lý/Admin toàn bộ, QLSK phạm vi mình */
-export function LiveActivityFeed({ title = 'Hoạt động gần đây' }: { title?: string }) {
+/** Có `requestId`: lịch sử riêng của một sự kiện (yêu cầu → báo giá → kế hoạch → công việc → thanh toán), lọc được theo loại */
+export function LiveActivityFeed({ title = 'Hoạt động gần đây', requestId, version }: { title?: string; requestId?: string; version?: string }) {
   const { data } = useStore()
   const [items, setItems] = useState<ApiActivity[] | null>(null)
   const [total, setTotal] = useState(0)
   const [error, setError] = useState('')
   const [loadingMore, setLoadingMore] = useState(false)
+  const [type, setType] = useState('')
+  const limit = requestId ? 20 : PAGE
 
   const load = useCallback(async () => {
     setError('')
     try {
-      const page = await reportApi.activity({ limit: PAGE, offset: 0 })
+      const page = await reportApi.activity({ limit, offset: 0, request_id: requestId, entity_type: type || undefined })
       setItems(page.items)
       setTotal(page.total)
     } catch (e) {
       setError((e as Error).message)
     }
-  }, [])
-  useEffect(() => { void load() }, [load])
+  }, [limit, requestId, type])
+  useEffect(() => { void load() }, [load, version])
 
   const more = async () => {
     if (!items) return
     setLoadingMore(true)
     setError('')
     try {
-      const page = await reportApi.activity({ limit: PAGE, offset: items.length })
+      const page = await reportApi.activity({ limit, offset: items.length, request_id: requestId, entity_type: type || undefined })
       setItems([...items, ...page.items.filter((n) => !items.some((o) => o.id === n.id))])
       setTotal(page.total)
     } catch (e) {
@@ -108,7 +116,8 @@ export function LiveActivityFeed({ title = 'Hoạt động gần đây' }: { tit
 
   return (
     <Card>
-      <CardHeader title={title} description={items ? `${total} hoạt động` : undefined} />
+      <CardHeader title={title} description={items ? `${total} hoạt động` : undefined}
+        action={requestId && <div className="w-40"><Select value={type} onChange={(e) => setType(e.target.value)} placeholder="Mọi hoạt động" aria-label="Lọc theo loại hoạt động" options={Object.entries(TYPES).map(([value, label]) => ({ value, label }))} /></div>} />
       {error && !items ? (
         <div className="flex flex-col items-center gap-3 px-5 py-8 text-center text-sm text-slate-600">
           <AlertTriangle className="size-5 text-amber-500" />

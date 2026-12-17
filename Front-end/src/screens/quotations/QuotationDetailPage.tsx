@@ -15,6 +15,7 @@ import { useApi } from '../../data/api/useApi'
 import { quotationTotal, userName } from '../../data/selectors'
 import { useCurrentUser, useStore } from '../../data/store'
 import { cn, date, dateTime, daysUntil, money } from '../../utils/format'
+import { stageLink } from '../../app/lifecycle'
 import { CreateEventModal } from '../events/CreateEventModal'
 import { QuotationDocument } from './QuotationDocument'
 
@@ -63,7 +64,7 @@ export function QuotationDetailPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: 'Báo giá', to: '/app/quotations' }, { label: `${quote.quotation_code} · v${quote.version}` }]}
+        breadcrumbs={[{ label: 'Sự kiện', to: stageLink('all') }, { label: request.code, to: `/app/requests/${request.id}` }, { label: `${quote.quotation_code} · v${quote.version}` }]}
         title={<span className="flex flex-wrap items-center gap-3">Báo giá {quote.quotation_code}<StatusBadge map={QUOTATION_STATUS} value={quote.status} /></span>}
         meta={<><span>Phiên bản {quote.version}</span><span>Lập bởi {userName(data, quote.created_by)}</span><span>Yêu cầu <Link to={`/app/requests/${request.id}`} className="text-brand-600 hover:underline">{request.code}</Link></span></>}
         actions={<>

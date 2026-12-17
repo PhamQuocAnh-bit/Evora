@@ -95,6 +95,7 @@ export function TaskCostPanel({ taskId, canRecord, canReview = false }: { taskId
   const [form, setForm] = useState(emptyCost)
   const [rejecting, setRejecting] = useState<{ id: string; reason: string } | null>(null)
   const [uploading, setUploading] = useState(false)
+  const [adding, setAdding] = useState(false)
   const load = useCallback(() => opsApi.taskCosts(taskId).then(setView).catch(() => setHidden(true)), [taskId])
   // Bước 10: minh chứng đã có trong các báo cáo của công việc
   const loadProofs = useCallback(async () => {
@@ -112,7 +113,7 @@ export function TaskCostPanel({ taskId, canRecord, canReview = false }: { taskId
   const used = view.budget ? (view.actual / view.budget) * 100 : null
   const chosen = proofs.find((p) => p.file.id === form.proof)
   const ready = !!form.name.trim() && amount > 0 && !!form.paid_at && !!chosen
-  const reset = () => setForm(emptyCost())
+  const reset = () => { setForm(emptyCost()); setAdding(false) }
   const save = () => {
     if (!chosen) return
     const input = {
@@ -144,14 +145,21 @@ export function TaskCostPanel({ taskId, canRecord, canReview = false }: { taskId
       .then((ok) => { if (ok) { setRejecting(null); void load() } })
   return (
     <section className="space-y-2">
-      <p className="flex items-center gap-2 text-sm font-semibold text-slate-900"><Receipt className="size-4 text-slate-400" />Chi phí gói công việc</p>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="flex items-center gap-2 text-sm font-semibold text-slate-900"><Receipt className="size-4 text-slate-400" />Tiền đã chi cho công việc này</p>
+          <p className="mt-0.5 text-xs text-slate-500">Khoản trả nhà cung cấp, mua vật tư… kèm hóa đơn. {canReview ? 'Khoản của nhân viên cần bạn duyệt.' : 'Quản lý sự kiện duyệt rồi mới tính vào chi phí.'}</p>
+        </div>
+        {canRecord && !adding && !form.id && <Button size="sm" variant="secondary" className="shrink-0" onClick={() => setAdding(true)}>Ghi khoản chi</Button>}
+      </div>
       <div className="flex flex-wrap gap-4 rounded-lg bg-slate-50 p-3 text-xs">
-        <span>Dự toán: <b>{view.budget ? money(view.budget) : 'chưa có'}</b></span>
+        {!!view.budget && <span>Dự toán: <b>{money(view.budget)}</b></span>}
         <span>Thực chi (đã duyệt): <b className={cn(used !== null && used > 100 && 'text-red-600')}>{money(view.actual)}</b>{used !== null && ` (${used.toFixed(0)}%)`}</span>
         {view.pending > 0 && <span className="text-amber-700">Chờ duyệt: <b>{money(view.pending)}</b></span>}
       </div>
-      {canRecord && (
+      {canRecord && (adding || !!form.id) && (
         <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+          {!form.id && <p className="flex justify-between text-xs font-medium text-slate-600">Khoản chi mới <button type="button" className="text-slate-500 underline" onClick={reset}>Đóng</button></p>}
           {form.id && <p className="text-xs font-medium text-amber-700">Đang sửa khoản chi để gửi lại · <button type="button" className="underline" onClick={reset}>Hủy</button></p>}
           <div className="grid grid-cols-[minmax(0,1fr)_130px] gap-2">
             <Input list="cost-names" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Nội dung khoản chi *" />

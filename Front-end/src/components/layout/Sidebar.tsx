@@ -1,13 +1,17 @@
-import { useEffect, useState } from 'react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router'
+import { useState } from 'react'
+import { Link, useLocation } from 'react-router'
 import { ChevronDown, ChevronsLeft, ChevronsRight, LifeBuoy, X } from 'lucide-react'
 import { navFor, type NavItem } from '../../app/navigation'
-import { BUCKET_PARAM } from '../../app/requestBuckets'
+import { stageFrom } from '../../app/lifecycle'
+import { can, PERM } from '../../app/permissions'
 import { roleLabel } from '../../constants/roles'
 import { useCurrentUser } from '../../data/store'
 import { cn } from '../../utils/format'
 import { Avatar } from '../ui/Card'
+import { EventStageNav } from './EventStageNav'
 import { Logo } from './Logo'
+
+const STAGES_KEY = 'evora.sidebar.stages-closed'
 
 interface SidebarProps {
   collapsed: boolean
@@ -19,6 +23,16 @@ interface SidebarProps {
 export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile }: SidebarProps) {
   const user = useCurrentUser()
   const groups = navFor(user)
+  const { pathname, search } = useLocation()
+  // Danh sách giai đoạn dưới mục Sự kiện: thu lên / mở xuống, nhớ lựa chọn cho lần sau
+  const [stagesOpen, setStagesOpen] = useState(() => { try { return localStorage.getItem(STAGES_KEY) !== '1' } catch { return true } })
+  const toggleStages = () => {
+    setStagesOpen(!stagesOpen)
+    try { localStorage.setItem(STAGES_KEY, stagesOpen ? '1' : '0') } catch { /* bỏ qua */ }
+  }
+  // Sáng cả ở trang chi tiết bên trong (vd. hồ sơ yêu cầu thuộc mục Sự kiện)
+  const isCurrent = (item: NavItem) => [item.to, ...(item.covers ?? [])]
+    .some((to) => pathname === to || (to !== '/app' && pathname.startsWith(`${to}/`)))
 
   const content = (compact: boolean) => (
     <div className="flex h-full flex-col">
@@ -34,31 +48,51 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           <div key={group.title}>
             {!compact && <p className="mb-2 px-3 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">{group.title}</p>}
             <ul className="space-y-0.5">
-              {group.items.map((item) => (
+              {group.items.map((item) => {
+                const inSection = isCurrent(item)
+                const hasStages = item.to === '/app/events' && !compact && can(user, PERM.REQUEST_VIEW_ALL)
+                // Đang xem một giai đoạn thì chỉ tô đậm giai đoạn đó, mục cha chỉ sáng chữ
+                const isActive = inSection && (compact || (hasStages && !stagesOpen) || item.to !== '/app/events' || pathname !== item.to || stageFrom(new URLSearchParams(search)) === 'all')
+                return (
                 <li key={item.to}>
-                  {item.children && !compact ? <ExpandableItem item={item} onNavigate={onCloseMobile} /> : (
-                  <NavLink
+                  <div className="relative">
+                  <Link
                     to={item.to}
-                    end={item.to === '/app'}
+                    aria-current={isActive ? 'page' : undefined}
                     onClick={onCloseMobile}
                     title={compact ? item.label : undefined}
-                    className={({ isActive }) => cn(
+                    className={cn(
                       'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors [&>svg]:size-[18px] [&>svg]:shrink-0',
                       compact && 'justify-center px-0',
-                      isActive ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-slate-100',
+                      hasStages && 'pr-11',
+                      isActive ? 'bg-white/10 text-white' : inSection ? 'text-white hover:bg-white/5' : 'text-slate-400 hover:bg-white/5 hover:text-slate-100',
                     )}
                   >
-                    {({ isActive }) => (
-                      <>
-                        {isActive && <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-brand-400" />}
-                        {item.icon}
-                        {!compact && <span className="truncate">{item.label}</span>}
-                      </>
-                    )}
-                  </NavLink>
+                    {isActive && <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-brand-400" />}
+                    {item.icon}
+                    {!compact && <span className="truncate">{item.label}</span>}
+                  </Link>
+                  {hasStages && (
+                    <button
+                      type="button"
+                      onClick={toggleStages}
+                      aria-expanded={stagesOpen}
+                      aria-label={stagesOpen ? 'Thu gọn các giai đoạn' : 'Mở các giai đoạn'}
+                      title={stagesOpen ? 'Thu gọn' : 'Mở rộng'}
+                      className="absolute inset-y-1 right-1 grid w-8 place-items-center rounded-md text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+                    >
+                      <ChevronDown className={cn('size-4 transition-transform duration-200 motion-reduce:transition-none', !stagesOpen && '-rotate-90')} />
+                    </button>
+                  )}
+                  </div>
+                  {hasStages && (
+                    <div className={cn('grid transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none', stagesOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr] opacity-0')} inert={!stagesOpen}>
+                      <div className="overflow-hidden"><EventStageNav onNavigate={onCloseMobile} /></div>
+                    </div>
                   )}
                 </li>
-              ))}
+                )
+              })}
             </ul>
           </div>
         ))}
@@ -100,52 +134,6 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           <div className="absolute inset-0 animate-fade-in bg-ink-900/60" onClick={onCloseMobile} />
           <aside className="absolute inset-y-0 left-0 w-72 bg-ink-900 shadow-pop">{content(false)}</aside>
         </div>
-      )}
-    </>
-  )
-}
-
-/** Mục menu có mục con xổ xuống: bấm để mở/đóng (và đi tới trang "Tất cả"); đang ở trang đó thì luôn mở */
-function ExpandableItem({ item, onNavigate }: { item: NavItem; onNavigate: () => void }) {
-  const location = useLocation()
-  const navigate = useNavigate()
-  const here = location.pathname === item.to
-  const inside = location.pathname.startsWith(item.to)
-  const [open, setOpen] = useState(inside)
-  // Đi vào trang yêu cầu (từ chỗ khác) thì tự mở danh sách nhóm
-  useEffect(() => { if (inside) setOpen(true) }, [inside])
-  const current = new URLSearchParams(location.search).get(BUCKET_PARAM) ?? 'all'
-  const expanded = open
-  return (
-    <>
-      <button
-        type="button"
-        aria-expanded={expanded}
-        onClick={() => { if (here) setOpen(!open); else { navigate(item.to); setOpen(true) } }}
-        className={cn(
-          'group relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors [&>svg]:size-[18px] [&>svg]:shrink-0',
-          inside ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-slate-100',
-        )}
-      >
-        {inside && <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-brand-400" />}
-        {item.icon}
-        <span className="flex-1 truncate text-left">{item.label}</span>
-        <ChevronDown className={cn('!size-4 transition-transform', expanded && 'rotate-180')} />
-      </button>
-      {expanded && (
-        <ul className="mt-0.5 ml-5 space-y-0.5 border-l border-white/10 pl-3">
-          {item.children!.map((child) => {
-            const active = here && current === child.key
-            return (
-              <li key={child.key}>
-                <Link to={child.to} onClick={onNavigate}
-                  className={cn('block truncate rounded-md px-2.5 py-1.5 text-[13px] transition-colors', active ? 'bg-brand-500/20 font-medium text-white' : 'text-slate-400 hover:bg-white/5 hover:text-slate-100')}>
-                  {child.label}
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
       )}
     </>
   )

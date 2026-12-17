@@ -69,7 +69,7 @@ export function assessRequest(input: {
   if (level >= 3) risks.push(`Quy mô ${SCALE[level].toLowerCase()} – cần phương án an ninh, y tế, giao thông`)
   if (lower.includes('ngoài trời')) risks.push('Tổ chức ngoài trời – cần phương án thời tiết')
   if (lower.includes('pháo') || lower.includes('giấy phép')) risks.push('Cần xin giấy phép địa phương')
-  if (services.length >= 7) risks.push(`Nhiều nhóm dịch vụ (${services.length}) – nhiều nhà cung cấp phải điều phối`)
+  if (services.length >= 25) risks.push(`Nhiều hạng mục dịch vụ (${services.length}) – nhiều nhà cung cấp phải điều phối`)
   const month = input.start ? new Date(input.start).getMonth() + 1 : 0
   if (month === 12 || month === 1) risks.push('Mùa cao điểm cuối năm – nhà cung cấp, địa điểm khan hiếm')
 

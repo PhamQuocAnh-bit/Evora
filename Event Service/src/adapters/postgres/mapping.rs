@@ -166,6 +166,7 @@ pub(super) fn task_row(r: PgRow) -> EventTask {
         phase_id: r.try_get("phase_id").unwrap_or_default(),
         phase_name: r.try_get("phase_name").unwrap_or_default(),
         phase_order: r.try_get("phase_order").unwrap_or_default(),
+        comment_count: r.try_get::<Option<i64>, _>("comment_count").ok().flatten().unwrap_or_default(),
         checklist_total: r.try_get::<Option<i64>, _>("checklist_total").ok().flatten().unwrap_or_default(),
         checklist_done: r.try_get::<Option<i64>, _>("checklist_done").ok().flatten().unwrap_or_default(),
         planned_start_at: r.try_get("planned_start_at").unwrap_or_default(),
@@ -176,6 +177,8 @@ pub(super) fn task_row(r: PgRow) -> EventTask {
         predecessor_ids: r.try_get::<Vec<Uuid>, _>("predecessor_ids").unwrap_or_default(),
         // Chỉ có khi truy vấn kèm người phụ trách chính (list_tasks / kế hoạch)
         lead_id: r.try_get::<Option<Uuid>, _>("lead_id").unwrap_or_default(),
+        quotation_item_id: r.try_get("quotation_item_id").unwrap_or_default(),
+        requires_evidence: r.try_get("requires_evidence").unwrap_or(true),
     }
 }
 pub(super) fn consultation_row(r: PgRow) -> Consultation {

@@ -140,7 +140,7 @@ export function EventDetailPage() {
     ...(api.apiMode && (isOwner || isManager) ? [{ value: 'plan' as Tab, label: 'Kế hoạch' }] : []),
     { value: 'tasks' as Tab, label: 'Tiến độ công việc', count: tasks.length },
     ...(!isCustomer ? [{ value: 'issues' as Tab, label: 'Vấn đề', count: openIssues || undefined }] : []),
-    { value: 'history' as Tab, label: 'Tài liệu & lịch sử' },
+    { value: 'history' as Tab, label: 'Lịch sử & tài liệu' },
     ...(api.apiMode && !isCustomer ? [{ value: 'updates' as Tab, label: 'Bản tin khách' }] : []),
     ...(showFinance || event.status === 'COMPLETED' ? [{ value: 'summary' as Tab, label: 'Tổng kết' }] : []),
   ]
@@ -197,15 +197,15 @@ export function EventDetailPage() {
 
       {tab === 'overview' && <OverviewTab event={event} showFinance={showFinance} canAddMember={isManager || isOwner} />}
       {tab === 'plan' && api.apiMode && (isOwner || isManager) && <PlanTab event={event} isOwner={isOwner} isManager={isManager} />}
-      {tab === 'tasks' && <TasksTab event={event} initialTask={linkedTask} showStaff={!isCustomer} canManage={isOwner && event.status !== 'PLAN_REVIEW'} isOwner={isOwner} onOpenPlan={api.apiMode && (isOwner || isManager) ? () => setTab('plan') : undefined} />}
+      {tab === 'tasks' && <TasksTab event={event} initialTask={linkedTask} showStaff={!isCustomer} canReview={(isOwner || isManager) && ['STAFFED', 'IN_PROGRESS'].includes(event.status)} canManage={isOwner && event.status !== 'PLAN_REVIEW'} isOwner={isOwner} onOpenPlan={api.apiMode && (isOwner || isManager) ? () => setTab('plan') : undefined} />}
       {tab === 'tasks' && api.apiMode && !isCustomer && <div className="mt-6"><ProgressFollowUps key={event.id} event={event} isOwner={isOwner} isManager={isManager} initial={rawTab ? FOLLOW_UPS[rawTab] : undefined} /></div>}
       {tab === 'issues' && !isCustomer && (api.apiMode ? <IssuesApiTab event={event} canManage={isOwner || isManager} initialIssue={linkedIssue} /> : <IssuesTab event={event} canManage={isOwner} />)}
       {tab === 'history' && <HistoryTab event={event} />}
       {tab === 'updates' && api.apiMode && !isCustomer && <EventUpdatesPanel eventId={event.id} canPost={(isOwner || isManager) && event.status !== 'CANCELLED'} />}
       {tab === 'summary' && (api.apiMode && (isOwner || isManager) ? <CompletionApiTab event={event} canManage={isOwner || isManager} onCompleted={() => void reload()} /> : <SummaryTab event={event} canManage={isOwner} showFinance={showFinance} />)}
 
-      <ConfirmDialog open={!!pending} onClose={() => { setPending(null); setReason('') }} onConfirm={run} tone={pending?.tone} title={pending?.title ?? ''} message={pending?.message} confirmLabel={pending?.label}>
-        {pending?.needReason && <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do *" />}
+      <ConfirmDialog open={!!pending} onClose={() => { setPending(null); setReason('') }} onConfirm={run} blocked={!!pending?.needReason && !reason.trim() && 'Vui lòng nhập lý do.'} tone={pending?.tone} title={pending?.title ?? ''} message={pending?.message} confirmLabel={pending?.label}>
+        {pending?.needReason && <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do *" aria-label="Lý do" />}
       </ConfirmDialog>
     </>
   )

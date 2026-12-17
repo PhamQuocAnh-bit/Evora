@@ -173,8 +173,8 @@ fn plan_task(phase_id: Option<Uuid>, resources: usize) -> EventTask {
         id: Uuid::new_v4(), event_id: Uuid::new_v4(), title: "Dựng sân khấu".into(), description: None, phase: "before_event".into(),
         priority: "high".into(), due_date: Some(now + chrono::Duration::days(2)), progress_percent: 0, status: TaskStatus::Todo,
         is_customer_visible: false, assignee_ids: vec![], created_by: Uuid::new_v4(), created_at: now, updated_at: now,
-        phase_id, phase_name: None, phase_order: None, checklist_total: 0, checklist_done: 0, planned_start_at: Some(now), is_overdue: false, display_status: String::new(),
-        estimated_hours: None, deliverable: None, plan_note: None, predecessor_ids: vec![], lead_id: Some(Uuid::new_v4()),
+        phase_id, phase_name: None, phase_order: None, checklist_total: 0, comment_count: 0, checklist_done: 0, planned_start_at: Some(now), is_overdue: false, display_status: String::new(),
+        estimated_hours: None, deliverable: None, plan_note: None, predecessor_ids: vec![], lead_id: Some(Uuid::new_v4()), quotation_item_id: None, requires_evidence: true,
         planned_resources: (0..resources).map(|_| PlannedResource { kind: ResourceType::Personnel, name: "Kỹ thuật".into(), quantity: 2, unit: "người".into(), note: None }).collect(),
     }
 }
@@ -187,6 +187,20 @@ fn complete_plan_has_nothing_missing() {
     let phase = plan_phase(true);
     let task = plan_task(Some(phase.id), 1);
     assert!(plan_missing_items(1, &[phase], &[task]).is_empty());
+}
+#[test]
+fn every_quotation_item_needs_a_task_in_the_plan() {
+    let (stage, sound) = ((Uuid::new_v4(), "Sân khấu".to_owned()), (Uuid::new_v4(), "Âm thanh".to_owned()));
+    let items = [stage.clone(), sound.clone()];
+    let mut task = plan_task(None, 1);
+    task.quotation_item_id = Some(stage.0);
+    let internal = plan_task(None, 1);
+    let missing = uncovered_quotation_items(&items, &[task.clone(), internal.clone()]);
+    assert_eq!(missing, vec!["Hạng mục báo giá \"Âm thanh\": chưa có công việc trong kế hoạch"]);
+    let mut second = internal;
+    second.quotation_item_id = Some(sound.0);
+    assert!(uncovered_quotation_items(&items, &[task, second]).is_empty());
+    assert!(uncovered_quotation_items(&items, &[]).is_empty(), "chưa có công việc nào: đã báo ở plan_missing_items");
 }
 #[test]
 fn submit_requires_team_lead_and_consistent_dependencies() {
@@ -233,7 +247,7 @@ fn draft_validation_checks_format_but_allows_gaps() {
     let task = |phase_key: Option<&str>, priority: &str, resources: Vec<PlannedResource>| PlanTaskInput {
         id: None, key: None, phase_key: phase_key.map(str::to_owned), title: "Việc".into(), description: None, planned_start_at: None, due_date: None,
         estimated_hours: None, priority: priority.into(), is_customer_visible: false, planned_resources: resources,
-        predecessor_keys: vec![], deliverable: None, note: None, lead_id: None, collaborator_ids: vec![],
+        predecessor_keys: vec![], deliverable: None, note: None, lead_id: None, collaborator_ids: vec![], quotation_item_id: None, requires_evidence: true,
     };
     let plan = |phases: Vec<PlanPhaseInput>, tasks: Vec<PlanTaskInput>| SavePlanInput { summary: None, team: None, team_base: None, phases, tasks };
     let ok = plan(vec![phase("p1")], vec![task(Some("p1"), "medium", vec![])]);
@@ -371,7 +385,7 @@ fn quotation_only_created_while_awaiting_quotation() {
 #[test]
 fn activity_filter_validates_type_keyword_and_dates_in_vietnam_time() {
     use chrono::{NaiveDate, TimeZone, Utc};
-    let q = |entity: Option<&str>, from: Option<NaiveDate>, to: Option<NaiveDate>| ActivityQuery { limit: None, offset: None, entity_type: entity.map(str::to_owned), q: Some("  gala ".into()), from, to };
+    let q = |entity: Option<&str>, from: Option<NaiveDate>, to: Option<NaiveDate>| ActivityQuery { limit: None, offset: None, request_id: None, entity_type: entity.map(str::to_owned), q: Some("  gala ".into()), from, to };
     let day = |d| NaiveDate::from_ymd_opt(2026, 11, d).unwrap();
     let f = q(Some("quotation"), Some(day(1)), Some(day(2))).filter().unwrap();
     assert_eq!(f.entity_type.as_deref(), Some("quotation"));
@@ -426,6 +440,9 @@ fn request_scope_checks_type_parts_and_details() {
     let mut full = mk(Some("full"), &["concept_plan", "onsite_ops"], &[]);
     assert!(validate_request_scope(&mut full, None).is_ok());
     assert!(validate_request_scope(&mut mk(Some("vip"), &[], &[]), None).is_err(), "loại hình lạ");
+    assert!(validate_request_scope(&mut mk(Some("full"), &["media_coverage"], &[("media_coverage", &["Quay phim toàn bộ sự kiện"])]), None).is_ok(), "trọn gói có phần truyền thông và quay chụp");
+    assert!(validate_request_scope(&mut mk(Some("partial"), &["venue_catering"], &[("venue_catering", &["Buffet"])]), None).is_ok(), "từng mảng có mảng địa điểm và ẩm thực");
+    assert!(validate_request_scope(&mut mk(Some("full"), &["venue_catering"], &[]), None).is_err(), "mảng của từng mảng khi chọn trọn gói");
     assert!(validate_request_scope(&mut mk(Some("partial"), &["concept_plan"], &[]), None).is_err(), "phần của trọn gói khi chọn từng mảng");
     assert!(validate_request_scope(&mut mk(Some("full"), &["media"], &[]), None).is_err(), "mảng khi chọn trọn gói");
     assert!(validate_request_scope(&mut mk(None, &["media"], &[]), Some("partial")).is_ok(), "không gửi loại hình ⇒ dùng loại hình đang lưu");

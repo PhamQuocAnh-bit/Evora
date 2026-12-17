@@ -48,7 +48,9 @@ export function StatusTimeline({ kind, id, version }: { kind: 'request' | 'event
   return (
     <ol className="px-5 py-4">
       {entries.map((entry, index) => {
-        const who = entry.actor ? userName(data, entry.actor) : 'Khách gửi từ website'
+        // Ngoài danh bạ nhân sự: người gửi / phản hồi hồ sơ là khách hàng
+        const fromCustomer = kind === 'request' && !data.users.some((user) => user.id === entry.actor)
+        const who = !entry.actor ? 'Khách gửi từ website' : fromCustomer ? 'Khách hàng' : userName(data, entry.actor)
         return (
           <li key={entry.id} className="relative flex gap-3 pb-5 last:pb-0">
             {index < entries.length - 1 && <span className="absolute top-8 bottom-0 left-[13px] w-px bg-slate-200" />}

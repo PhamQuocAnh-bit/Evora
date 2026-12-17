@@ -142,6 +142,7 @@ pub fn router(cases: Arc<EventUseCases>, identity: Arc<dyn IdentityProvider>, in
         .route("/events/{id}/change-requests", get(list_change_requests).post(create_change_request))
         .route("/change-requests/{id}/messages", get(change_messages).post(add_change_message))
         .route("/change-requests/{id}/decision", post(decide_change_request))
+        .route("/tasks/{id}/comments", get(task_comments).post(add_task_comment))
         .route("/tasks/{id}/notes", get(list_task_notes).post(add_task_note))
         .route("/task-notes/{id}/resolve", post(resolve_task_note))
         .route("/events/{id}/budget", get(budget_view).put(set_budgets))
@@ -194,6 +195,7 @@ include!("http/issues.inc");
 include!("http/costs.inc");
 include!("http/payments.inc");
 include!("http/closure.inc");
+include!("http/task_comments.inc");
 
 fn map_error(e: EventError) -> ApiError {
     let details = match &e {

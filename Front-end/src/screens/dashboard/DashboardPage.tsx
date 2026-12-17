@@ -4,6 +4,7 @@ import { Navigate } from 'react-router'
 import {
   AlertTriangle, CalendarCheck, CalendarRange, CheckCircle2, ClipboardCheck, Clock, FileText, Inbox, ListTodo, Plus, TrendingUp, Users, Wallet,
 } from 'lucide-react'
+import { stageLink } from '../../app/lifecycle'
 import { BarChart, CompareBar, DonutChart } from '../../components/charts/Charts'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { ButtonLink } from '../../components/ui/Button'
@@ -36,7 +37,7 @@ export function DashboardPage() {
   const actions: Partial<Record<RoleCode, React.ReactNode>> = {
     CSKH: <ButtonLink to="/app/requests/new" icon={<Plus className="size-4" />}>Tạo yêu cầu</ButtonLink>,
     CUSTOMER: <ButtonLink to="/app/requests/new" icon={<Plus className="size-4" />}>Gửi yêu cầu mới</ButtonLink>,
-    MANAGER: <ButtonLink to="/app/quotations/new" icon={<Plus className="size-4" />}>Lập báo giá</ButtonLink>,
+    MANAGER: <ButtonLink to={stageLink('quoting')} icon={<FileText className="size-4" />}>Hồ sơ cần báo giá</ButtonLink>,
     STAFF: <ButtonLink to="/app/my-tasks" icon={<ListTodo className="size-4" />}>Mở bảng công việc</ButtonLink>,
   }
 
@@ -122,7 +123,6 @@ export function DashboardPage() {
 
       <div className={cn('mt-6 grid gap-6', showFeed && 'xl:grid-cols-3')}>
         <div className="space-y-6 xl:col-span-2">
-          {user.role !== 'CUSTOMER' && can(user, [PERM.REQUEST_VIEW_ALL, PERM.EVENT_SUPERVISE]) && <DossierTracking data={data} requests={requests} events={events} />}
           {user.role === 'CSKH' && <RequestQueue requests={requests.filter((r) => ['NEW', 'RECEIVED', 'CONSULTING'].includes(r.status))} title="Hàng đợi tiếp nhận & tư vấn" />}
           {user.role === 'MANAGER' && <RequestQueue requests={requests.filter((r) => ['QUALIFIED', 'EVALUATING', 'EVALUATED', 'AWAITING_APPROVAL', 'APPROVED'].includes(r.status) && !data.events.some((e) => e.event_request_id === r.id))} title="Hồ sơ cần lập báo giá / duyệt / tạo sự kiện" />}
           {user.role === 'CUSTOMER' && quotes.some((q) => q.status === 'SENT') && (
@@ -140,6 +140,8 @@ export function DashboardPage() {
           )}
           {user.role === 'STAFF' && <TaskQueue tasks={myTasks.filter((t) => t.status !== 'DONE').sort((a, b) => a.due_date.localeCompare(b.due_date))} title="Việc cần làm" emptyText="Bạn đã hoàn thành mọi công việc 🎉" linkFor={(t) => `/app/my-tasks?task=${t.id}`} />}
           {user.role === 'EVENT_MANAGER' && <TaskQueue tasks={eventTasks.filter((t) => t.status === 'REVIEW' || t.status === 'ISSUE' || isOverdue(t))} title="Cần bạn xử lý" emptyText="Không có công việc cần xử lý" />}
+          {/* Việc cần làm đứng trước, bảng theo dõi chung đứng sau */}
+          {user.role !== 'CUSTOMER' && can(user, [PERM.REQUEST_VIEW_ALL, PERM.EVENT_SUPERVISE]) && <DossierTracking data={data} requests={requests} events={events} />}
           {user.role !== 'CSKH' && <EventProgressList events={user.role === 'CUSTOMER' ? events : activeEvents} title={user.role === 'CUSTOMER' ? 'Sự kiện của tôi' : undefined} />}
           {user.role === 'EVENT_MANAGER' && !!activeEvents.length && (
             <Card>

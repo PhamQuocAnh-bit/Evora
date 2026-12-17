@@ -13,6 +13,7 @@ import { eventProgress, userName, visibleEvents } from '../../data/selectors'
 import { useCurrentUser, useStore } from '../../data/store'
 import type { EventRecord } from '../../types/models'
 import { cn, compactMoney, date, daysUntil, normalize } from '../../utils/format'
+import { EventHubPage } from './EventHubPage'
 
 const CARD_STEP = 12
 type Filter = 'active' | 'upcoming' | 'completed' | 'all'
@@ -23,7 +24,12 @@ const FILTERS: Record<Filter, { label: string; match: (e: EventRecord) => boolea
   all: { label: 'Tất cả', match: () => true },
 }
 
+/** Người xem được hồ sơ yêu cầu thấy cả vòng đời sự kiện; nhân viên chỉ thấy sự kiện mình tham gia */
 export function EventListPage() {
+  return can(useCurrentUser(), PERM.REQUEST_VIEW_ALL) ? <EventHubPage /> : <JoinedEventsPage />
+}
+
+function JoinedEventsPage() {
   const { data, apiMode } = useStore()
   const user = useCurrentUser()
   const navigate = useNavigate()
@@ -47,7 +53,7 @@ export function EventListPage() {
   const [shown, setShown] = useState(CARD_STEP)
   useEffect(() => { setShown(CARD_STEP) }, [filter, query])
 
-  const titles: Partial<Record<typeof user.role, string>> = { CUSTOMER: 'Sự kiện của tôi', EVENT_MANAGER: 'Sự kiện phụ trách', STAFF: 'Sự kiện tham gia' }
+  const titles: Partial<Record<typeof user.role, string>> = { CUSTOMER: 'Sự kiện của tôi', STAFF: 'Sự kiện tham gia' }
 
   return (
     <>

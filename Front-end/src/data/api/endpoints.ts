@@ -14,6 +14,8 @@ function query(params: object): string {
 }
 
 export interface RequestSearchParams {
+  /** Giai đoạn vòng đời (app/lifecycle.ts); có thì kết quả kèm số đếm từng giai đoạn */
+  stage?: string
   q?: string; status?: string; sort?: string; from?: string; to?: string; min_amount?: number; max_amount?: number; limit: number; offset: number
 }
 
@@ -220,7 +222,7 @@ export const eventApi = {
   reportTaskIssue: (taskId: string, input: { content: string; cause?: string; support_needed?: string }) => http.post<{ id: string }>('events', `/tasks/${taskId}/issues`, input),
   // Báo cáo nháp ⇒ report_id để tải minh chứng (File: entity_type task_progress); gửi xác nhận cần ≥ 1 minh chứng (T-306 làm màn hình)
   createTaskReport: (taskId: string, result?: string) => http.post<{ report_id: string; task_id: string }>('events', `/tasks/${taskId}/reports`, { result }),
-  submitTask: (taskId: string, input: { report_id: string; result: string }) => http.post<ApiTask>('events', `/tasks/${taskId}/submit-completion`, input),
+  submitTask: (taskId: string, input: { report_id?: string; result: string }) => http.post<ApiTask>('events', `/tasks/${taskId}/submit-completion`, input),
   // UC-12 (T-305): QLSK theo dõi & xác nhận – màn hình ở T-306
   eventProgress: (eventId: string) => http.get<unknown>('events', `/events/${eventId}/progress`),
   reviewTask: (taskId: string, input: { decision: 'approve' | 'request_revision'; note?: string; items?: string[] }) => http.post<ApiTask>('events', `/tasks/${taskId}/review`, input),
@@ -241,6 +243,7 @@ export interface SavePlanPayload {
     id?: string; key?: string; phase_key?: string; title: string; description?: string; planned_start_at?: string; due_date?: string
     priority: 'low' | 'medium' | 'high'; is_customer_visible: boolean; planned_resources: ApiPlannedResource[]
     estimated_hours?: number; deliverable?: string; note?: string; predecessor_keys: string[]; lead_id?: string; collaborator_ids: string[]
+    quotation_item_id?: string; requires_evidence: boolean
   }[]
 }
 export const planApi = {
@@ -255,5 +258,5 @@ export const reportApi = {
   // Quản lý / Admin: toàn bộ; QLSK: sự kiện mình phụ trách (máy chủ quyết định phạm vi)
   overview: (params: { from?: string; to?: string } = {}) => http.get<ApiReportOverview>('events', `/reports/overview?${query(params)}`),
   // T-703: hoạt động gần đây (status_histories), mới nhất trước; cùng phạm vi với overview
-  activity: (params: { limit?: number; offset?: number; entity_type?: string; q?: string; from?: string; to?: string } = {}) => http.get<ApiActivityPage>('events', `/reports/activity?${query(params)}`),
+  activity: (params: { limit?: number; offset?: number; request_id?: string; entity_type?: string; q?: string; from?: string; to?: string } = {}) => http.get<ApiActivityPage>('events', `/reports/activity?${query(params)}`),
 }

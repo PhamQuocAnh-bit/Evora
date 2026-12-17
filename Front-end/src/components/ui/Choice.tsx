@@ -144,6 +144,9 @@ export const ORGANIZATION_FORMATS = ['Trực tiếp – trong nhà (hội trư�
 export const OBJECTIVES = ['Tri ân khách hàng', 'Giới thiệu / ra mắt sản phẩm', 'Gắn kết nội bộ', 'Quảng bá thương hiệu', 'Chia sẻ chuyên môn', 'Kết nối đối tác', 'Tổng kết – khen thưởng', 'Bán hàng / ký kết']
 export const AUDIENCES = ['Nhân viên nội bộ', 'Khách hàng', 'Đối tác', 'Khách VIP / lãnh đạo', 'Báo chí, KOL', 'Công chúng', 'Khách quốc tế']
 export const SETUP_REQUIREMENTS = ['Setup trước 1 ngày', 'Setup trong buổi sáng', 'Tháo dỡ ngay sau sự kiện', 'Tháo dỡ sáng hôm sau', 'Tổng duyệt trước 1 ngày']
-export const SPECIAL_REQUIREMENTS = ['Phiên dịch / cabin dịch', 'Livestream', 'Chụp ảnh, quay phim', 'Xe đưa đón', 'Lưu trú khách sạn', 'Quà tặng khách mời', 'An ninh, bảo vệ', 'Món chay / ăn kiêng', 'Lối đi cho người khuyết tật']
+/** Yêu cầu chỉ là ghi chú phục vụ, không phải dịch vụ tính tiền – dùng ở hồ sơ sự kiện */
+export const SPECIAL_NOTES = ['Món chay / ăn kiêng', 'Lối đi cho người khuyết tật', 'Khu vực riêng cho khách VIP', 'Khu vực cho trẻ em']
+/** Form khách gửi yêu cầu: thêm các dịch vụ khách hay hỏi; khi lập hồ sơ, các dịch vụ này được chuyển thành hạng mục (supportScope.missingServices) */
+export const SPECIAL_REQUIREMENTS = ['Phiên dịch / cabin dịch', 'Livestream', 'Chụp ảnh, quay phim', 'Xe đưa đón', 'Lưu trú khách sạn', 'Quà tặng khách mời', 'An ninh, bảo vệ', ...SPECIAL_NOTES]
 export const CONSTRAINTS = ['Ngân sách cố định', 'Ngày tổ chức không đổi được', 'Địa điểm đã chốt', 'Cần xin giấy phép', 'Giới hạn giờ âm thanh', 'Không dùng pháo / lửa']
 export const CONCEPTS = ['Sang trọng – hiện đại', 'Trẻ trung – năng động', 'Truyền thống – văn hóa Việt', 'Công nghệ – tương lai', 'Thiên nhiên – xanh', 'Theo nhận diện thương hiệu']

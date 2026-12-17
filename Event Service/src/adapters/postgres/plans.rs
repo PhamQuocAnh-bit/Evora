@@ -48,6 +48,11 @@ async fn lock_new_event(tx: &mut Transaction<'_, Postgres>, event_id: Uuid) -> R
     Ok(event)
 }
 
+/// Hạng mục (id, tên) của báo giá đã chốt mà sự kiện được tạo từ đó
+async fn quoted_items(tx: &mut Transaction<'_, Postgres>, event_id: Uuid) -> Result<Vec<(Uuid, String)>, EventError> {
+    sqlx::query_as("SELECT q.id, q.item_name FROM quotation_items q JOIN events e ON e.quotation_id=q.quotation_id WHERE e.id=$1 ORDER BY q.line_no, q.id").bind(event_id).fetch_all(&mut **tx).await.map_err(db_error)
+}
+
 /// Kế hoạch đang soạn của sự kiện; chưa có (hoặc bản mới nhất đã bị trả lại) thì tạo phiên bản nháp mới
 async fn open_draft(tx: &mut Transaction<'_, Postgres>, event_id: Uuid) -> Result<(Uuid, i32), EventError> {
     let latest = sqlx::query("SELECT id,version,status FROM event_plans WHERE event_id=$1 ORDER BY version DESC LIMIT 1 FOR UPDATE").bind(event_id).fetch_optional(&mut **tx).await.map_err(db_error)?;
@@ -123,6 +128,10 @@ impl PgEventRepository {
         // Công việc: id đã có thì cập nhật (giữ người thực hiện / tiến độ), không có id thì tạo mới
         let tasks_before: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM event_tasks WHERE event_id=$1").bind(event_id).fetch_all(&mut *tx).await.map_err(db_error)?;
         let mut kept_tasks = Vec::with_capacity(input.tasks.len());
+        let quoted = quoted_items(&mut tx, event_id).await?;
+        if let Some(task) = input.tasks.iter().find(|t| t.quotation_item_id.is_some_and(|id| !quoted.iter().any(|(known, _)| *known == id))) {
+            return Err(EventError::Validation(format!("Công việc \"{}\": hạng mục không thuộc báo giá của sự kiện này", task.title.trim())));
+        }
         let mut task_ids = std::collections::HashMap::new();
         let clean = |v: &Option<String>| v.as_deref().map(str::trim).filter(|t| !t.is_empty()).map(str::to_owned);
         for task in &input.tasks {
@@ -131,15 +140,15 @@ impl PgEventRepository {
             let resources = Json(&task.planned_resources);
             let (deliverable, note) = (clean(&task.deliverable), clean(&task.note));
             let id: Uuid = match task.id {
-                Some(id) if tasks_before.contains(&id) => sqlx::query_scalar("UPDATE event_tasks SET title=$2,description=$3,phase_id=$4,phase=$5,priority=$6,planned_start_at=$7,due_date=$8,is_customer_visible=$9,planned_resources=$10,estimated_hours=$11,deliverable=$12,plan_note=$13,updated_at=now() WHERE id=$1 RETURNING id")
+                Some(id) if tasks_before.contains(&id) => sqlx::query_scalar("UPDATE event_tasks SET title=$2,description=$3,phase_id=$4,phase=$5,priority=$6,planned_start_at=$7,due_date=$8,is_customer_visible=$9,planned_resources=$10,estimated_hours=$11,deliverable=$12,plan_note=$13,quotation_item_id=$14,requires_evidence=$15,updated_at=now() WHERE id=$1 RETURNING id")
                     .bind(id).bind(task.title.trim()).bind(&task.description).bind(phase_id).bind(phase).bind(&task.priority).bind(task.planned_start_at).bind(task.due_date).bind(task.is_customer_visible).bind(resources)
-                    .bind(task.estimated_hours).bind(&deliverable).bind(&note)
+                    .bind(task.estimated_hours).bind(&deliverable).bind(&note).bind(task.quotation_item_id).bind(task.requires_evidence)
                     .fetch_one(&mut *tx).await.map_err(db_error)?,
                 Some(_) => return Err(EventError::Validation("Công việc không thuộc sự kiện này".into())),
                 // clock_timestamp(): cả kế hoạch lưu trong một giao dịch (now() trùng nhau) – giữ đúng thứ tự công việc theo báo giá
-                None => sqlx::query_scalar("INSERT INTO event_tasks(event_id,title,description,phase_id,phase,priority,planned_start_at,due_date,is_customer_visible,planned_resources,created_by,estimated_hours,deliverable,plan_note,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,clock_timestamp()) RETURNING id")
+                None => sqlx::query_scalar("INSERT INTO event_tasks(event_id,title,description,phase_id,phase,priority,planned_start_at,due_date,is_customer_visible,planned_resources,created_by,estimated_hours,deliverable,plan_note,quotation_item_id,requires_evidence,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,clock_timestamp()) RETURNING id")
                     .bind(event_id).bind(task.title.trim()).bind(&task.description).bind(phase_id).bind(phase).bind(&task.priority).bind(task.planned_start_at).bind(task.due_date).bind(task.is_customer_visible).bind(resources).bind(actor)
-                    .bind(task.estimated_hours).bind(&deliverable).bind(&note)
+                    .bind(task.estimated_hours).bind(&deliverable).bind(&note).bind(task.quotation_item_id).bind(task.requires_evidence)
                     .fetch_one(&mut *tx).await.map_err(db_error)?,
             };
             if let Some(key) = task.ref_key() {
@@ -191,10 +200,11 @@ impl PgEventRepository {
         let (plan_id, version) = open_draft(&mut tx, event_id).await?;
         // T-309 (1): kiểm lại đầy đủ TRÊN DỮ LIỆU ĐÃ KHÓA của chính giao dịch này (lưu nháp chạy xen phải chờ khóa sự kiện)
         let phases: Vec<PlanPhase> = sqlx::query("SELECT * FROM event_plan_phases WHERE event_id=$1 ORDER BY sort_order").bind(event_id).fetch_all(&mut *tx).await.map_err(db_error)?.into_iter().map(phase_row).collect();
-        let tasks: Vec<EventTask> = sqlx::query("SELECT t.*, (SELECT p.name FROM event_plan_phases p WHERE p.id=t.phase_id) AS phase_name, (SELECT p.sort_order FROM event_plan_phases p WHERE p.id=t.phase_id) AS phase_order, (SELECT count(*) FROM task_checklist_items c WHERE c.task_id=t.id AND EXISTS(SELECT 1 FROM task_assignees ca WHERE ca.task_id=c.task_id AND ca.user_id=c.owner_id)) AS checklist_total, (SELECT count(*) FROM task_checklist_items c WHERE c.task_id=t.id AND c.is_done AND EXISTS(SELECT 1 FROM task_assignees ca WHERE ca.task_id=c.task_id AND ca.user_id=c.owner_id)) AS checklist_done, (SELECT ta.user_id FROM task_assignees ta WHERE ta.task_id=t.id AND ta.assignee_role='lead' LIMIT 1) AS lead_id FROM event_tasks t WHERE t.event_id=$1")
+        let tasks: Vec<EventTask> = sqlx::query("SELECT t.*, (SELECT p.name FROM event_plan_phases p WHERE p.id=t.phase_id) AS phase_name, (SELECT p.sort_order FROM event_plan_phases p WHERE p.id=t.phase_id) AS phase_order, (SELECT count(*) FROM task_checklist_items c WHERE c.task_id=t.id AND EXISTS(SELECT 1 FROM task_assignees ca WHERE ca.task_id=c.task_id AND ca.user_id=c.owner_id)) AS checklist_total, (SELECT count(*) FROM task_comments tc WHERE tc.task_id=t.id) AS comment_count, (SELECT count(*) FROM task_checklist_items c WHERE c.task_id=t.id AND c.is_done AND EXISTS(SELECT 1 FROM task_assignees ca WHERE ca.task_id=c.task_id AND ca.user_id=c.owner_id)) AS checklist_done, (SELECT ta.user_id FROM task_assignees ta WHERE ta.task_id=t.id AND ta.assignee_role='lead' LIMIT 1) AS lead_id FROM event_tasks t WHERE t.event_id=$1")
             .bind(event_id).fetch_all(&mut *tx).await.map_err(db_error)?.into_iter().map(task_row).collect();
         let team_size: i64 = sqlx::query_scalar("SELECT count(*) FROM event_members WHERE event_id=$1").bind(event_id).fetch_one(&mut *tx).await.map_err(db_error)?;
-        let missing = plan_missing_items(team_size as usize, &phases, &tasks);
+        let mut missing = plan_missing_items(team_size as usize, &phases, &tasks);
+        missing.extend(uncovered_quotation_items(&quoted_items(&mut tx, event_id).await?, &tasks));
         if !missing.is_empty() {
             return Err(EventError::Validation(plan_missing_message(&missing)));
         }

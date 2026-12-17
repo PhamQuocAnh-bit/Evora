@@ -10,6 +10,8 @@ pub enum FileEntity {
     EventCost,
     Payment,
     EventDocument,
+    /// Tệp trong góp ý của khách (entity_id = event_tasks.id) – quyền theo phần góp ý, không qua bảng dưới
+    TaskComment,
 }
 impl FileEntity {
     pub fn parse(raw: &str) -> Option<Self> {
@@ -18,6 +20,7 @@ impl FileEntity {
             "event_cost" => Self::EventCost,
             "payment" => Self::Payment,
             "event_document" => Self::EventDocument,
+            "task_comment" => Self::TaskComment,
             _ => return None,
         })
     }
@@ -27,6 +30,7 @@ impl FileEntity {
             Self::EventCost => "event_cost",
             Self::Payment => "payment",
             Self::EventDocument => "event_document",
+            Self::TaskComment => "task_comment",
         }
     }
 }
@@ -75,6 +79,7 @@ pub fn file_access_relation(target: &FileTarget, entity: FileEntity, action: Fil
                     FileEntity::EventCost | FileEntity::EventDocument => manager,
                     // Chứng từ thanh toán: khách tải ủy nhiệm chi, quản lý tải hóa đơn
                     FileEntity::Payment => target.is_customer || manager,
+                    FileEntity::TaskComment => false,
                 }
         }
         FileAction::Delete => manager || (uploaded_by_me && !closed && (staff || target.is_customer)),

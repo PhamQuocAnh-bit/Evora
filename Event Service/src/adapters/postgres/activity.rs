@@ -8,6 +8,7 @@ WITH scoped AS (
     SELECT h.id, h.entity_type, h.entity_id, h.old_status, h.new_status, h.note, h.actor_id, h.created_at,
            COALESCE(r.id, q.event_request_id) AS request_id,
            ev.id AS event_id,
+           COALESCE(r.id, q.event_request_id, ev.event_request_id) AS root_request_id,
            CASE h.entity_type
                WHEN 'event_request' THEN r.event_type || ' – ' || r.requester_name
                WHEN 'quotation' THEN q.quotation_code
@@ -28,17 +29,19 @@ WITH scoped AS (
     LEFT JOIN events rev ON rev.event_request_id = COALESCE(r.id, q.event_request_id)
 )";
 
-/// Điều kiện lọc: `$1` = QLSK, `$a..$a+3` = loại đối tượng, từ khóa, từ thời điểm, đến thời điểm (NULL = bỏ qua)
+/// Điều kiện lọc: `$1` = QLSK, `$a..$a+4` = loại đối tượng, từ khóa, từ thời điểm, đến thời điểm, hồ sơ (NULL = bỏ qua)
 fn filters(a: usize) -> String {
     format!(
         "WHERE ($1::uuid IS NULL OR manager_id = $1)
            AND (${a}::text IS NULL OR entity_type = ${a})
            AND (${b}::text IS NULL OR entity_label ILIKE '%' || ${b} || '%' OR note ILIKE '%' || ${b} || '%')
            AND (${c}::timestamptz IS NULL OR created_at >= ${c})
-           AND (${d}::timestamptz IS NULL OR created_at < ${d})",
+           AND (${d}::timestamptz IS NULL OR created_at < ${d})
+           AND (${e}::uuid IS NULL OR root_request_id = ${e})",
         b = a + 1,
         c = a + 2,
-        d = a + 3
+        d = a + 3,
+        e = a + 4
     )
 }
 
@@ -47,7 +50,7 @@ impl PgEventRepository {
         let page_sql = format!("{SCOPED_CTE} SELECT *, count(*) OVER () AS total FROM scoped {} ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3", filters(4));
         let rows = sqlx::query(&page_sql)
             .bind(owner).bind(limit).bind(offset)
-            .bind(&f.entity_type).bind(&f.q).bind(f.from).bind(f.to)
+            .bind(&f.entity_type).bind(&f.q).bind(f.from).bind(f.to).bind(f.request_id)
             .fetch_all(&self.pool).await.map_err(db_error)?;
         // Trang rỗng (offset vượt quá) không có cột total → đếm riêng
         let total = match rows.first() {
@@ -55,7 +58,7 @@ impl PgEventRepository {
             None => {
                 let count_sql = format!("{SCOPED_CTE} SELECT count(*) FROM scoped {}", filters(2));
                 sqlx::query_scalar::<_, i64>(&count_sql)
-                    .bind(owner).bind(&f.entity_type).bind(&f.q).bind(f.from).bind(f.to)
+                    .bind(owner).bind(&f.entity_type).bind(&f.q).bind(f.from).bind(f.to).bind(f.request_id)
                     .fetch_one(&self.pool).await.map_err(db_error)?
             }
         };

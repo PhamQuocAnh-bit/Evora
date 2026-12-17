@@ -129,7 +129,7 @@ export function HeldByOtherScreen({ hold }: { hold: ApiHold }) {
       <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-amber-100 text-amber-600"><Lock className="size-7" /></span>
       <h1 className="mt-5 text-lg font-semibold text-slate-900">Hồ sơ đang được xác minh</h1>
       <p className="mt-2 text-sm text-slate-600"><b>{userName(data, hold.user_id)}</b> đang mở hồ sơ này. Khi đồng nghiệp rời khỏi, hồ sơ sẽ tự quay lại “Chờ tiếp nhận”{left ? ` (chậm nhất sau ${left} giây nếu họ mất kết nối)` : ''}.</p>
-      <ButtonLink to="/app/requests" variant="secondary" icon={<ArrowLeft className="mt-6 size-4" />}>Về danh sách yêu cầu</ButtonLink>
+      <ButtonLink to="/app/events" variant="secondary" icon={<ArrowLeft className="mt-6 size-4" />}>Về danh sách sự kiện</ButtonLink>
     </Card>
   )
 }
