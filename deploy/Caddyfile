@@ -1,0 +1,52 @@
+# HTTPS tự động qua Let's Encrypt. Định tuyến giống proxy trong Front-end/vite.config.ts
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	# route giữ đúng thứ tự viết: chặn API nội bộ phải đứng trước phần chuyển tiếp
+	route {
+		# API nội bộ giữa các service không mở ra internet
+		@internal path /api/auth/internal* /api/users/internal* /api/events/internal* /api/auth/auth/introspect*
+		handle @internal {
+			respond 404
+		}
+
+		handle_path /api/auth/* {
+			reverse_proxy identity:8081
+		}
+		handle_path /api/users/* {
+			reverse_proxy identity:8081
+		}
+		handle_path /api/events/* {
+			reverse_proxy event:8083
+		}
+		handle /api/files/* {
+			uri strip_prefix /api
+			reverse_proxy file:8084
+		}
+		handle /api/notifications* {
+			uri strip_prefix /api
+			reverse_proxy notification:8085
+		}
+		handle /api/* {
+			respond 404
+		}
+
+		handle {
+			root * /srv
+			@assets path /assets/*
+			header @assets Cache-Control "public, max-age=31536000, immutable"
+			try_files {path} /index.html
+			file_server
+		}
+	}
+}
