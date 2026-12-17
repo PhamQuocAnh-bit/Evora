@@ -21,6 +21,8 @@ interface DataTableProps<T> {
   columns: Column<T>[]
   rowKey: (row: T) => string
   onRowClick?: (row: T) => void
+  /** Lớp CSS riêng của từng dòng (vd. nền đỏ cho việc quá hạn) */
+  rowClass?: (row: T) => string | undefined
   pageSize?: number
   empty?: { title: string; description?: string; action?: ReactNode }
   dense?: boolean
@@ -65,7 +67,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
   return <FilledTable {...props} />
 }
 
-function FilledTable<T>({ rows, columns: allColumns, rowKey, onRowClick, pageSize = 10, dense }: DataTableProps<T>) {
+function FilledTable<T>({ rows, columns: allColumns, rowKey, onRowClick, rowClass, pageSize = 10, dense }: DataTableProps<T>) {
   const [sort, setSort] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(null)
   const [page, setPage] = useState(1)
   const phone = useIsPhone()
@@ -98,7 +100,7 @@ function FilledTable<T>({ rows, columns: allColumns, rowKey, onRowClick, pageSiz
 
   return (
     <div ref={box}>
-      {cards ? <RowCards rows={visible} columns={columns} rowKey={rowKey} onRowClick={onRowClick} /> : (
+      {cards ? <RowCards rows={visible} columns={columns} rowKey={rowKey} onRowClick={onRowClick} rowClass={rowClass} /> : (
       <div className="scrollbar-thin overflow-x-auto">
         <table className="min-w-full text-left text-sm">
           <thead className="border-b border-slate-200 bg-slate-50/80">
@@ -129,7 +131,7 @@ function FilledTable<T>({ rows, columns: allColumns, rowKey, onRowClick, pageSiz
                 key={rowKey(row)}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 {...(onRowClick && rowKeyProps(() => onRowClick(row)))}
-                className={cn('transition-colors', onRowClick && 'cursor-pointer hover:bg-slate-50')}
+                className={cn('transition-colors', onRowClick && 'cursor-pointer', rowClass?.(row) ?? (onRowClick && 'hover:bg-slate-50'))}
               >
                 {columns.map((column) => (
                   <td
@@ -174,7 +176,7 @@ function FilledTable<T>({ rows, columns: allColumns, rowKey, onRowClick, pageSiz
 }
 
 /** Khung hẹp: mỗi dòng là một thẻ – cột đầu làm tiêu đề, các cột còn lại ghi kèm tên cột, không phải cuộn ngang */
-function RowCards<T>({ rows, columns, rowKey, onRowClick }: Pick<DataTableProps<T>, 'rows' | 'columns' | 'rowKey' | 'onRowClick'>) {
+function RowCards<T>({ rows, columns, rowKey, onRowClick, rowClass }: Pick<DataTableProps<T>, 'rows' | 'columns' | 'rowKey' | 'onRowClick' | 'rowClass'>) {
   const [title, ...others] = columns.filter((column) => !column.hideOnMobile)
   // Cột không tiêu đề là nút thao tác: đặt cùng hàng với tiêu đề thẻ, tự xuống hàng khi không đủ chỗ
   const rest = others.filter((column) => column.header)
@@ -182,7 +184,7 @@ function RowCards<T>({ rows, columns, rowKey, onRowClick }: Pick<DataTableProps<
   return (
     <ul className="grid gap-px bg-slate-100 sm:grid-cols-2">
       {rows.map((row) => (
-        <li key={rowKey(row)} onClick={onRowClick ? () => onRowClick(row) : undefined} {...(onRowClick && rowKeyProps(() => onRowClick(row)))} className={cn('space-y-2 bg-white px-4 py-3.5 text-sm sm:last:odd:col-span-2', onRowClick && 'cursor-pointer active:bg-slate-50')}>
+        <li key={rowKey(row)} onClick={onRowClick ? () => onRowClick(row) : undefined} {...(onRowClick && rowKeyProps(() => onRowClick(row)))} className={cn('space-y-2 px-4 py-3.5 text-sm sm:last:odd:col-span-2', onRowClick && 'cursor-pointer active:bg-slate-50', rowClass?.(row) ?? 'bg-white')}>
           <div className="flex flex-wrap items-start justify-end gap-x-2 gap-y-1">
             <div className="min-w-0 grow basis-40">{title?.cell(row)}</div>
             {actions.map((column) => <div key={column.key} className="-my-1 shrink-0">{column.cell(row)}</div>)}

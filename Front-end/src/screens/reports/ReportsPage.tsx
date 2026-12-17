@@ -30,7 +30,6 @@ export function ReportsPage() {
           title="Báo cáo tổng quan"
           description="Số liệu tổng hợp ở máy chủ: yêu cầu, báo giá, sự kiện, trạng thái xử lý và tài chính."
           breadcrumbs={[{ label: 'Dashboard', to: '/app' }, { label: 'Báo cáo' }]}
-          actions={printButton}
         />
         <OverviewPanel detailed />
       </>

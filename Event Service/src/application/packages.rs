@@ -13,6 +13,9 @@ impl EventUseCases {
 
     /// Danh sách gói: người soạn gói thấy cả gói ngừng bán; giá vốn chỉ người có quyền báo giá thấy
     pub async fn list_packages(&self, p: &Principal) -> Result<Vec<EventPackage>, EventError> {
+        if !p.has_any_staff_permission() {
+            return Ok(self.repository.list_packages(false).await?.into_iter().map(EventPackage::customer_view).collect());
+        }
         Self::ensure_package_viewer(p)?;
         let all = self.repository.list_packages(Self::can_manage_packages(p)).await?;
         let show_cost = p.has_permission(perm::QUOTATION_MANAGE);
@@ -20,10 +23,16 @@ impl EventUseCases {
     }
 
     pub async fn get_package(&self, p: &Principal, id: Uuid) -> Result<EventPackage, EventError> {
-        Self::ensure_package_viewer(p)?;
+        let customer = !p.has_any_staff_permission();
+        if !customer {
+            Self::ensure_package_viewer(p)?;
+        }
         let pkg = self.repository.get_package(id).await?.ok_or(EventError::NotFound)?;
         if !pkg.is_active && !Self::can_manage_packages(p) {
             return Err(EventError::NotFound);
+        }
+        if customer {
+            return Ok(pkg.customer_view());
         }
         Ok(if p.has_permission(perm::QUOTATION_MANAGE) { pkg } else { pkg.hide_costs() })
     }

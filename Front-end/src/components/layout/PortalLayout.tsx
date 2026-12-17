@@ -1,6 +1,6 @@
 import { Suspense, useEffect } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import { Bell, CalendarHeart, FileText, Globe, Home, Inbox, LogOut, Plus, User as UserIcon } from 'lucide-react'
+import { Bell, CalendarHeart, FileText, Globe, Home, Inbox, LogOut, Package, Plus, User as UserIcon } from 'lucide-react'
 import { BRAND } from '../../constants/brand'
 import { useCurrentUser, useStore } from '../../data/store'
 import { useNotifications } from '../../data/api/useNotifications'
@@ -13,6 +13,7 @@ import { PageSkeleton } from './PageSkeleton'
 
 const NAV = [
   { to: '/khach-hang', label: 'Tổng quan', icon: <Home />, end: true },
+  { to: '/khach-hang/goi', label: 'Gói có sẵn', icon: <Package /> },
   { to: '/khach-hang/su-kien', label: 'Sự kiện', icon: <CalendarHeart /> },
   { to: '/khach-hang/yeu-cau', label: 'Yêu cầu', icon: <Inbox /> },
   { to: '/khach-hang/bao-gia', label: 'Báo giá', icon: <FileText /> },
@@ -96,12 +97,12 @@ export function PortalLayout() {
         {BRAND.legalName} · Hotline {BRAND.hotline} · {BRAND.email}
       </footer>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white/95 px-2 pt-1.5 pb-[max(env(safe-area-inset-bottom),0.5rem)] backdrop-blur-xl lg:hidden" aria-label="Điều hướng nhanh">
-        {NAV.slice(0, 2).map((item) => <TabLink key={item.to} {...item} />)}
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-slate-200 bg-white/95 px-2 pt-1.5 pb-[max(env(safe-area-inset-bottom),0.5rem)] backdrop-blur-xl lg:hidden" aria-label="Điều hướng nhanh">
+        {NAV.slice(0, 3).map((item) => <TabLink key={item.to} {...item} />)}
         <Link to="/khach-hang/yeu-cau/moi" className="flex flex-col items-center" aria-label="Gửi yêu cầu mới">
           <span className="-mt-6 flex size-12 items-center justify-center rounded-2xl bg-brand-gradient text-white shadow-lg shadow-fuchsia-500/30"><Plus className="size-6" /></span>
         </Link>
-        {NAV.slice(2).map((item) => <TabLink key={item.to} {...item} />)}
+        {NAV.slice(3).map((item) => <TabLink key={item.to} {...item} />)}
       </nav>
     </div>
   )

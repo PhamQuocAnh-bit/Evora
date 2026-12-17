@@ -197,6 +197,18 @@ impl FileUseCases {
         self.repo.list_for_entity(entity_type, entity_id, access.relation != Some(Relation::Staff)).await
     }
 
+    /// Quản lý sự kiện chọn tệp kết quả cho khách xem. Hóa đơn / chứng từ chi luôn là tài liệu nội bộ.
+    pub async fn set_customer_visible(&self, token: &str, id: Uuid, visible: bool) -> Result<(), FileError> {
+        self.repo.get(id).await?.filter(|f| f.status == "active").ok_or(FileError::NotFound)?;
+        for attachment in self.repo.attachments(id).await? {
+            let access = self.access.check(token, attachment.entity_type, attachment.entity_id, Action::View, false).await?;
+            if access.allowed && access.relation == Some(Relation::Staff) && access.can_share_with_customer {
+                return if self.repo.set_customer_visible(id, visible).await? { Ok(()) } else { Err(FileError::Validation("Hóa đơn và chứng từ chi là tài liệu nội bộ, không chia sẻ cho khách")) };
+            }
+        }
+        Err(FileError::Forbidden)
+    }
+
     /// Xóa mềm. Event quyết định ai được xóa (vd. người tải lên hoặc quản lý sự kiện)
     pub async fn delete(&self, principal: &Principal, token: &str, id: Uuid) -> Result<(), FileError> {
         let file = self.repo.get(id).await?.filter(|f| f.status == "active").ok_or(FileError::NotFound)?;

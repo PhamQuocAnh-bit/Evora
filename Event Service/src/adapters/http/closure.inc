@@ -11,6 +11,3 @@ async fn event_tracking(State(s): State<StateData>, Extension(p): Extension<Prin
 async fn closure_check(State(s): State<StateData>, Extension(p): Extension<Principal>, Path(id): Path<Uuid>) -> Result<Json<ClosureCheck>, ApiError> {
     Ok(Json(s.cases.closure_check(&p, id).await.map_err(map_error)?))
 }
-async fn complete_event(State(s): State<StateData>, Extension(p): Extension<Principal>, Path(id): Path<Uuid>, Json(i): Json<CompleteEvent>) -> Result<Json<Event>, ApiError> {
-    Ok(Json(s.cases.complete_event(&p, id, i).await.map_err(map_error)?))
-}

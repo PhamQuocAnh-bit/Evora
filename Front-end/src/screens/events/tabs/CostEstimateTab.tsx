@@ -10,7 +10,10 @@ import { Input, Select } from '../../../components/ui/Form'
 import type { ApiCost } from '../../../data/api/contracts'
 import { eventApi } from '../../../data/api/endpoints'
 import { COST_STATUS, PAYMENT_METHOD, opsApi, type ApiCostEstimate, type ApiEstimateLine, type PaymentMethod } from '../../../data/api/operations'
+import { estimateApi, type TaskEstimate } from '../../../data/api/reports'
 import { useApi } from '../../../data/api/useApi'
+import { Estimate, EstimateReview } from '../../tasks/TaskEstimatePanel'
+import { userName } from '../../../data/selectors'
 import { useStore } from '../../../data/store'
 import type { EventRecord } from '../../../types/models'
 import { cn, compactMoney, money } from '../../../utils/format'
@@ -22,16 +25,18 @@ export function CostEstimateTab({ event, canManage }: { event: EventRecord; canM
   const { data } = useStore()
   const [view, setView] = useState<ApiCostEstimate | null>(null)
   const [costs, setCosts] = useState<ApiCost[]>([])
+  const [estimates, setEstimates] = useState<TaskEstimate[]>([])
   const [failed, setFailed] = useState(false)
   const [editing, setEditing] = useState<{ id: string; amount: string } | null>(null)
   const [extra, setExtra] = useState({ name: '', amount: '', parent: '' })
   const [rejecting, setRejecting] = useState<{ id: string; reason: string } | null>(null)
   const closed = ['COMPLETED', 'CANCELLED'].includes(event.status)
-  const load = useCallback(() => Promise.all([opsApi.costEstimate(event.id), eventApi.costs(event.id)])
-    .then(([v, c]) => { setView(v); setCosts(c); setFailed(false) }).catch(() => setFailed(true)), [event.id])
+  const load = useCallback(() => Promise.all([opsApi.costEstimate(event.id), eventApi.costs(event.id), estimateApi.ofEvent(event.id).catch(() => [])])
+    .then(([v, c, e]) => { setView(v); setCosts(c); setEstimates(e); setFailed(false) }).catch(() => setFailed(true)), [event.id])
   useEffect(() => { void load() }, [load])
   if (failed) return <EmptyState title="Không xem được chi phí" description="Chỉ QLSK phụ trách / Quản lý xem dự toán và chi phí thực tế." />
   if (!view) return <p className="py-10 text-center text-sm text-slate-500">Đang tải dự toán…</p>
+  const waiting = estimates.filter((e) => e.status === 'pending')
   const after = (ok: boolean) => { if (ok) void load() }
   const tops = view.items.filter((i) => !i.parent_id)
   const children = (id: string) => view.items.filter((i) => i.parent_id === id)
@@ -63,6 +68,12 @@ export function CostEstimateTab({ event, canManage }: { event: EventRecord; canM
         <StatCard label="Chờ duyệt" value={compactMoney(view.pending_total)} icon={<Receipt className="size-5" />} tone="amber" hint={`${view.pending_count} khoản`} />
         <StatCard label="Chênh lệch dự toán − thực tế" value={compactMoney(view.variance)} icon={<Wallet className="size-5" />} tone={view.variance < 0 ? 'red' : 'green'} />
       </div>
+      {waiting.length > 0 && (
+        <Card>
+          <CardHeader title={`Dự toán nhân viên gửi, chờ duyệt (${waiting.length})`} description={`Tổng ${money(waiting.reduce((s, e) => s + e.amount, 0))}. Duyệt xong, số tiền thành ngân sách của công việc.`} />
+          <ul className="grid gap-4 p-5 lg:grid-cols-2">{waiting.map((e) => <li key={e.id} className="space-y-2"><p className="text-sm font-semibold text-slate-900">{e.task_title}</p><Estimate item={e} who={userName(data, e.proposed_by)} />{canManage && !closed && <EstimateReview estimate={e} onDone={() => void load()} />}</li>)}</ul>
+        </Card>
+      )}
       <div className="grid gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader title="Dự toán theo hạng mục" description="Sinh từ báo giá đã chấp nhận (SL × ngày × đơn giá vốn); bấm số dự toán để sửa"

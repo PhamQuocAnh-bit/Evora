@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { ArrowLeft, Check, CheckCircle2, MessageSquareWarning, Printer, XCircle } from 'lucide-react'
+import { ArrowLeft, Check, CheckCircle2, MessageSquareWarning, XCircle } from 'lucide-react'
 import { NotFound } from '../../app/guards'
 import { useReloadOnMiss } from '../../data/api/useReloadOnMiss'
 import { StatusBadge } from '../../components/ui/Badge'
@@ -16,6 +16,8 @@ import { quotationTotal, visibleQuotations } from '../../data/selectors'
 import { useCurrentUser, useStore } from '../../data/store'
 import type { QuotationResponse } from '../../types/models'
 import { cn, date, dateTime, daysUntil, money, uid } from '../../utils/format'
+import { PdfButton } from '../../pdf/PdfButton'
+import { quotationPdf } from '../../pdf/quotationPdf'
 import { QuotationDocument } from '../quotations/QuotationDocument'
 
 type ResponseType = QuotationResponse['response_type']
@@ -89,7 +91,7 @@ export function PortalQuotePage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link to="/khach-hang/bao-gia" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900"><ArrowLeft className="size-4" /> Báo giá của tôi</Link>
-        <Button variant="secondary" size="sm" icon={<Printer className="size-4" />} onClick={() => window.print()}>In / lưu PDF</Button>
+        <PdfButton size="sm" make={() => quotationPdf(quote, request, customer, 'customer')}>Tải báo giá PDF</PdfButton>
       </div>
 
       {requestClosed && <Alert tone="red" icon={<XCircle className="size-4" />} title={request.status === 'REJECTED' ? 'Yêu cầu sự kiện không được tiếp nhận' : 'Yêu cầu sự kiện đã hủy'}>Báo giá này không còn hiệu lực.{request.status_reason ? ` Lý do: ${request.status_reason}` : ''}</Alert>}

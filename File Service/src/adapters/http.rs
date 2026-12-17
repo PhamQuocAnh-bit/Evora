@@ -1,4 +1,4 @@
-//! HTTP API của File Service. Qua Gateway: `/api/files/...` → `http://file-service:8084/files/...`
+//! HTTP API của File Service. Qua proxy: `/api/files/...` → `http://file-service:8084/files/...`
 
 use std::sync::Arc;
 
@@ -37,10 +37,11 @@ pub fn router(cases: Arc<FileUseCases>, auth: Arc<dyn Authenticator>, local: Opt
         .route("/files/upload-intents", post(create_intent))
         .route("/files/{id}/complete", post(complete))
         .route("/files/{id}/download-url", get(download_url))
+        .route("/files/{id}/sharing", axum::routing::put(share_file))
         .route("/files/{id}", axum::routing::delete(delete_file))
         // URL ký ngắn hạn (kho local) – bản thân URL là giấy phép nên không cần JWT, giống presigned URL của S3
         .route("/files/{id}/content", get(download_content).put(upload_content))
-        // T-304: Event kiểm minh chứng công việc – chỉ gọi nội bộ (khóa), Gateway không mở tiền tố /internal
+        // T-304: Event kiểm minh chứng công việc – chỉ gọi nội bộ, bắt buộc khóa nội bộ
         .route("/internal/attachments/count", get(count_attachments))
         // T-401: Event kiểm tệp minh chứng khoản chi thuộc báo cáo công việc nào
         .route("/internal/files/{id}/attachments", get(file_links))
@@ -113,6 +114,17 @@ async fn download_url(State(state): State<AppState>, headers: HeaderMap, Path(id
 async fn delete_file(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<Uuid>) -> ApiResult<StatusCode> {
     let (principal, token) = signed_in(&state, &headers).await?;
     state.cases.delete(&principal, &token, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct Sharing {
+    customer_visible: bool,
+}
+
+async fn share_file(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<Uuid>, Json(input): Json<Sharing>) -> ApiResult<StatusCode> {
+    let (_, token) = signed_in(&state, &headers).await?;
+    state.cases.set_customer_visible(&token, id, input.customer_visible).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

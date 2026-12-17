@@ -59,7 +59,7 @@ impl EventUseCases {
             guest_count: event.guest_count,
             status_reason: matches!(event.status, EventStatus::Paused | EventStatus::Cancelled).then(|| event.status_reason.clone()).flatten(),
             status: event.status.clone(),
-            service_scope: self.repository.service_scope(event_id).await?,
+            service_scope: self.repository.service_scope(event_id).await?.into_iter().map(|s| if access.staff { s } else { s.customer_view() }).collect(),
             overall_percent: has_tasks.then_some(progress.overall_percent as i64),
             phases: progress.phases.iter().filter(|ph| ph.task_count > 0).map(|ph| PhasePercent { name: ph.name.clone(), percent: ph.percent as i64 }).collect(),
             shared_tasks,
@@ -116,18 +116,8 @@ impl EventUseCases {
         })
     }
 
-    pub async fn complete_event(&self, p: &Principal, event_id: Uuid, input: CompleteEvent) -> Result<Event, EventError> {
-        let check = self.closure_check(p, event_id).await?;
-        if let Some(first) = check.blockers.first() {
-            return Err(match check.status {
-                EventStatus::Completed | EventStatus::Cancelled => EventError::Locked(first.clone()),
-                _ => EventError::Validation(check.blockers.join(" ")),
-            });
-        }
-        if !check.warnings.is_empty() && !input.acknowledge_warnings {
-            return Err(EventError::Validation(format!("Vui lòng xác nhận đã xem các cảnh báo trước khi hoàn tất: {}", check.warnings.join(" "))));
-        }
-        let note: String = input.note.unwrap_or_default().trim().chars().take(4000).collect();
+    /// Chỉ gọi khi quản lý chung duyệt báo cáo tổng kết (event_reports.rs); `snapshot` = số liệu chốt của báo cáo
+    pub(super) async fn complete_event(&self, p: &Principal, event_id: Uuid, check: ClosureCheck, note: String, snapshot: serde_json::Value) -> Result<(), EventError> {
         let money = ClosureMoney { revenue: check.revenue, revenue_net: check.revenue_net, total_cost: check.actual_cost };
         let event = self.repository.get_event(event_id).await?;
         let team = self.repository.event_team(event_id).await?;
@@ -158,6 +148,7 @@ impl EventUseCases {
             }
             vec![out]
         };
-        self.repository.complete_event(event_id, p.user_id, &note, money, &check.warnings, &announce).await
+        self.repository.complete_event(event_id, p.user_id, &note, money, &check.warnings, &snapshot, &announce).await?;
+        Ok(())
     }
 }

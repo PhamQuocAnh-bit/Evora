@@ -1,7 +1,7 @@
 // GĐ6 – góp ý GVHD 16/11/2026: báo giá chi tiết từng mục (setup, danh sách nhân sự / vật tư), số ngày, giá vốn nội bộ,
 // lập từ mẫu theo loại sự kiện; tổng giá vốn phải thấp hơn giá trị trước VAT 20–30% (dự phòng + lợi nhuận).
 import { Fragment, useEffect, useState } from 'react'
-import { ChevronDown, ChevronRight, LayoutTemplate, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, Eye, EyeOff, LayoutTemplate, Plus, Trash2, UsersRound } from 'lucide-react'
 import { Badge } from '../../components/ui/Badge'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
@@ -10,6 +10,7 @@ import { ConfirmDialog } from '../../components/ui/Overlay'
 import { DETAIL_KIND, financeCheck, MARGIN_LEVEL, MARGIN_MAX, MARGIN_MIN, opsApi, RESERVE_RATE, templateCodeFor, templateQuantity, type ApiTemplate, type DetailKind } from '../../data/api/operations'
 import type { QuotationItem, QuoteAdjustment, QuoteCharge } from '../../types/models'
 import { cn, money, uid } from '../../utils/format'
+import { isStaffingItem, staffingTotal } from './staffing'
 
 const parseNum = (value: string) => Number(value.replace(/\D/g, '')) || 0
 const UNITS = ['Gói', 'Người', 'Suất', 'Bộ', 'Chiếc', 'm²', 'Bàn', 'Ngày', 'Xe', 'Gian', 'Tiết mục', 'Phần']
@@ -157,7 +158,7 @@ export function QuotationItemsEditor({ items, setItems, revisionFor, showCost }:
                         <td className="stack-main space-y-1 px-2 py-2">
                           <Input value={item.name} onChange={(e) => update(item.id, { name: e.target.value })} placeholder="Tên hạng mục" />
                           <Input value={item.description ?? ''} onChange={(e) => update(item.id, { description: e.target.value || undefined })} placeholder="Mô tả / thời gian sử dụng" className="h-7 text-xs" />
-                          {!!item.details?.length && !expanded && <p className="text-xs text-slate-500">{item.details.length} dòng chi tiết</p>}
+                          {!!item.details?.length && !expanded && <p className="text-xs text-slate-500">{item.details.length} dòng chi tiết · khách xem {item.details.filter((d) => d.customer_visible).length}</p>}
                           {revisionFor(item.id).map((r) => <p key={r.id} className="rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">Khách yêu cầu: {r.request}</p>)}
                         </td>
                         <td data-label="ĐVT" className="stack-half px-2 py-2"><Input list="qi-units" value={item.unit} onChange={(e) => update(item.id, { unit: e.target.value })} /></td>
@@ -258,13 +259,20 @@ function DetailsEditor({ item, onChange }: { item: QuotationItem; onChange: (det
   const set = (index: number, patch: Partial<(typeof details)[number]>) => onChange(details.map((d, i) => (i === index ? { ...d, ...patch } : d)))
   return (
     <div className="space-y-2 rounded-lg bg-white p-3 ring-1 ring-slate-200">
-      <p className="text-xs font-semibold text-slate-700">Chi tiết bao gồm trong “{item.name || 'hạng mục'}” – khách hàng nhìn thấy, đội triển khai dùng làm checklist</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-semibold text-slate-700">Chi tiết trong “{item.name || 'hạng mục'}” – đội triển khai dùng làm checklist, khách chỉ thấy dòng bật <Eye className="inline size-3.5 text-emerald-600" /></p>
+        {details.length > 1 && <Button size="sm" variant="ghost" onClick={() => { const on = details.some((d) => !d.customer_visible); onChange(details.map((d) => ({ ...d, customer_visible: on }))) }}>{details.some((d) => !d.customer_visible) ? 'Cho khách xem tất cả' : 'Ẩn tất cả với khách'}</Button>}
+      </div>
       {details.map((d, index) => (
-        <div key={index} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_36px] items-center gap-2 max-sm:[&>:nth-child(1)]:col-span-full max-sm:[&>:nth-child(2)]:col-span-full sm:grid-cols-[110px_minmax(0,1fr)_80px_90px_32px]">
+        <div key={index} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_36px] items-center gap-2 max-sm:[&>:nth-child(1)]:col-span-full max-sm:[&>:nth-child(2)]:col-span-full sm:grid-cols-[110px_minmax(0,1fr)_80px_90px_118px_32px]">
           <Select value={d.kind} onChange={(e) => set(index, { kind: e.target.value as DetailKind })} options={Object.entries(DETAIL_KIND).map(([value, label]) => ({ value, label }))} />
           <Input value={d.name} onChange={(e) => set(index, { name: e.target.value })} placeholder="VD: Loa line array, Kỹ thuật viên âm thanh…" />
           <Input inputMode="numeric" className="text-right" value={d.quantity ?? ''} onChange={(e) => set(index, { quantity: parseNum(e.target.value) || null })} placeholder="SL" />
           <Input value={d.unit ?? ''} onChange={(e) => set(index, { unit: e.target.value })} placeholder="ĐVT" />
+          <button type="button" aria-pressed={!!d.customer_visible} onClick={() => set(index, { customer_visible: !d.customer_visible })} title="Bấm để đổi: khách xem được / chỉ nội bộ"
+            className={cn('inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium ring-1 ring-inset transition', d.customer_visible ? 'bg-emerald-50 text-emerald-800 ring-emerald-600/30' : 'bg-slate-50 text-slate-500 ring-slate-300')}>
+            {d.customer_visible ? <><Eye className="size-3.5" />Khách xem</> : <><EyeOff className="size-3.5" />Nội bộ</>}
+          </button>
           <IconButton label="Xóa dòng" size="sm" onClick={() => onChange(details.filter((_, i) => i !== index))}><Trash2 className="size-4" /></IconButton>
         </div>
       ))}
@@ -273,6 +281,25 @@ function DetailsEditor({ item, onChange }: { item: QuotationItem; onChange: (det
           <Button key={kind} size="sm" variant="ghost" icon={<Plus className="size-3.5" />} onClick={() => onChange([...details, { kind, name: '', quantity: null, unit: null }])}>{DETAIL_KIND[kind]}</Button>
         ))}
       </div>
+    </div>
+  )
+}
+
+/** Nhắc khi báo giá chưa có chi phí nhân sự; bấm để thêm nhóm "Nhân sự" với các vị trí thường dùng */
+export function StaffingNotice({ items, setItems, guests }: { items: QuotationItem[]; setItems: (fn: (list: QuotationItem[]) => QuotationItem[]) => void; guests: number }) {
+  if (!items.length) return null
+  const total = staffingTotal(items)
+  const unpriced = items.filter((i) => isStaffingItem(i) && i.unit_price <= 0)
+  if (total > 0 && !unpriced.length) {
+    return <p className="flex items-center gap-2 rounded-lg bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800 ring-1 ring-emerald-600/20"><UsersRound className="size-4 shrink-0" />Đã có chi phí nhân sự: <b className="tabular-nums">{money(total)}</b></p>
+  }
+  const add = () => setItems((list) => [...list, ...[
+    ['Quản lý và điều phối sự kiện', 1], ['Nhân viên hậu cần, setup', Math.max(2, Math.ceil(guests / 50))], ['Kỹ thuật viên âm thanh, ánh sáng', 2], ['Lễ tân, đón khách', Math.max(2, Math.ceil(guests / 100))],
+  ].map(([name, quantity]) => ({ ...blankItem('Nhân sự'), name: String(name), unit: 'Người', quantity: Number(quantity) }))])
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-500/40">
+      <span className="flex items-center gap-2"><UsersRound className="size-4 shrink-0" />{unpriced.length ? `Còn ${unpriced.length} dòng nhân sự chưa có đơn giá.` : 'Báo giá chưa có chi phí nhân sự – khách cần thấy phần tiền trả cho người thực hiện.'}</span>
+      {!unpriced.length && <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={add}>Thêm nhóm Nhân sự</Button>}
     </div>
   )
 }

@@ -24,6 +24,8 @@ const PortalEventPage = page(() => import('../screens/portal/PortalEventPage'), 
 const PortalRequestsPage = page(() => import('../screens/portal/PortalListsPages'), 'PortalRequestsPage')
 const PortalNewRequestPage = page(() => import('../screens/portal/PortalListsPages'), 'PortalNewRequestPage')
 const PortalQuotesPage = page(() => import('../screens/portal/PortalListsPages'), 'PortalQuotesPage')
+const PortalPackagesPage = page(() => import('../screens/portal/PortalPackagesPage'), 'PortalPackagesPage')
+const PortalPackagePage = page(() => import('../screens/portal/PortalPackagesPage'), 'PortalPackagePage')
 const PortalQuotePage = page(() => import('../screens/portal/PortalQuotePage'), 'PortalQuotePage')
 
 const DashboardPage = page(() => import('../screens/dashboard/DashboardPage'), 'DashboardPage')
@@ -99,6 +101,8 @@ export const router = createBrowserRouter([{ ErrorBoundary: RouteError, children
       { path: 'su-kien/:id', Component: PortalEventPage },
       { path: 'yeu-cau', Component: PortalRequestsPage },
       { path: 'yeu-cau/moi', Component: PortalNewRequestPage },
+      { path: 'goi', Component: PortalPackagesPage },
+      { path: 'goi/:id', Component: PortalPackagePage },
       { path: 'bao-gia', Component: PortalQuotesPage },
       { path: 'bao-gia/:id', Component: PortalQuotePage },
       { path: 'ho-so', Component: ProfilePage },

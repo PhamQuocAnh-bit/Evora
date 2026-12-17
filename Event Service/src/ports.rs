@@ -271,7 +271,42 @@ pub trait EventRepository: Send + Sync {
     async fn service_scope(&self, _event_id: Uuid) -> Result<Vec<ServiceScopeItem>, EventError> {
         Err(EventError::Internal)
     }
-    async fn complete_event(&self, _event_id: Uuid, _actor: Uuid, _note: &str, _money: ClosureMoney, _warnings: &[String], _outbox: Outbox<'_, Event>) -> Result<Event, EventError> {
+    async fn complete_event(&self, _event_id: Uuid, _actor: Uuid, _note: &str, _money: ClosureMoney, _warnings: &[String], _snapshot: &serde_json::Value, _outbox: Outbox<'_, Event>) -> Result<Event, EventError> {
+        Err(EventError::Internal)
+    }
+    // ---- Góp ý GVHD 17/12/2026: báo cáo tổng kết, dự toán công việc, kết quả công bố cho khách
+    async fn event_report(&self, _event_id: Uuid) -> Result<Option<EventReport>, EventError> {
+        Err(EventError::Internal)
+    }
+    async fn save_event_report(&self, _event_id: Uuid, _actor: Uuid, _content: &ReportContent) -> Result<EventReport, EventError> {
+        Err(EventError::Internal)
+    }
+    async fn move_event_report(&self, _event_id: Uuid, _actor: Uuid, _to: &str, _note: Option<String>, _outbox: Outbox<'_, EventReport>) -> Result<EventReport, EventError> {
+        Err(EventError::Internal)
+    }
+    async fn report_tasks(&self, _event_id: Uuid) -> Result<Vec<TaskFact>, EventError> {
+        Err(EventError::Internal)
+    }
+    async fn report_counts(&self, _event_id: Uuid) -> Result<ReportCounts, EventError> {
+        Err(EventError::Internal)
+    }
+    async fn task_estimates(&self, _event_id: Uuid, _task: Option<Uuid>) -> Result<Vec<TaskEstimate>, EventError> {
+        Err(EventError::Internal)
+    }
+    async fn get_task_estimate(&self, _id: Uuid) -> Result<TaskEstimate, EventError> {
+        Err(EventError::Internal)
+    }
+    async fn suggest_estimate(&self, _task_id: Uuid) -> Result<Option<EstimateSuggestion>, EventError> {
+        Err(EventError::Internal)
+    }
+    #[allow(clippy::too_many_arguments)]
+    async fn insert_task_estimate(&self, _event_id: Uuid, _task_id: Uuid, _actor: Uuid, _input: &NewTaskEstimate, _amount: i64, _approved: bool, _outbox: Outbox<'_, TaskEstimate>) -> Result<TaskEstimate, EventError> {
+        Err(EventError::Internal)
+    }
+    async fn review_task_estimate(&self, _id: Uuid, _actor: Uuid, _approve: bool, _reason: Option<String>, _outbox: Outbox<'_, TaskEstimate>) -> Result<TaskEstimate, EventError> {
+        Err(EventError::Internal)
+    }
+    async fn share_task(&self, _task_id: Uuid, _visible: bool, _output: Option<String>) -> Result<(), EventError> {
         Err(EventError::Internal)
     }
     // ---- T-402 / UC-14: thanh toán

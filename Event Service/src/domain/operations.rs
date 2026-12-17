@@ -27,6 +27,9 @@ pub struct ItemDetail {
     pub quantity: Option<i32>,
     #[serde(default)]
     pub unit: Option<String>,
+    /// Đánh dấu "cho khách xem"; mặc định ẩn để không lộ cách làm
+    #[serde(default)]
+    pub customer_visible: bool,
 }
 
 /// Chuẩn hóa danh sách chi tiết: bỏ dòng trống, kiểm loại, độ dài, số lượng > 0, tối đa 40 dòng
@@ -655,16 +658,16 @@ mod tests {
     #[test]
     fn details_are_cleaned_and_validated() {
         let mut details = vec![
-            ItemDetail { kind: "staff".into(), name: "  Kỹ thuật viên ".into(), quantity: Some(2), unit: Some(" người ".into()) },
-            ItemDetail { kind: "setup".into(), name: "   ".into(), quantity: None, unit: None },
+            ItemDetail { kind: "staff".into(), name: "  Kỹ thuật viên ".into(), quantity: Some(2), unit: Some(" người ".into()), customer_visible: false },
+            ItemDetail { kind: "setup".into(), name: "   ".into(), quantity: None, unit: None, customer_visible: false },
         ];
         clean_details(&mut details).unwrap();
         assert_eq!(details.len(), 1);
         assert_eq!(details[0].name, "Kỹ thuật viên");
         assert_eq!(details[0].unit.as_deref(), Some("người"));
-        let mut bad = vec![ItemDetail { kind: "food".into(), name: "x".into(), quantity: None, unit: None }];
+        let mut bad = vec![ItemDetail { kind: "food".into(), name: "x".into(), quantity: None, unit: None, customer_visible: false }];
         assert!(clean_details(&mut bad).is_err());
-        let mut zero = vec![ItemDetail { kind: "material".into(), name: "x".into(), quantity: Some(0), unit: None }];
+        let mut zero = vec![ItemDetail { kind: "material".into(), name: "x".into(), quantity: Some(0), unit: None, customer_visible: false }];
         assert!(clean_details(&mut zero).is_err());
     }
 

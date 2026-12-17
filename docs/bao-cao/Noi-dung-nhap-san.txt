@@ -1,0 +1,141 @@
+NỘI DUNG NHẬP SẴN KHI DEMO – bôi đen phần dưới tên ô rồi dán
+(Các ô chọn trong danh sách thì chọn trực tiếp trên màn hình)
+
+============================================================
+1. KHÁCH GỬI YÊU CẦU (khachhang@evora.test → Yêu cầu mới)
+============================================================
+Số điện thoại:
+0912000101
+
+Địa điểm dự kiến:
+Khách sạn Pan Pacific, Hà Nội
+
+Số lượng khách:
+120
+
+Ngân sách dự kiến (VNĐ):
+400000000
+
+Yêu cầu đặc biệt (nút Khác):
+Cần chỗ để xe cho 40 ô tô và lối đi cho xe lăn
+
+============================================================
+2. CSKH TƯ VẤN VÀ ĐIỀN HỒ SƠ
+============================================================
+Nội dung ghi chú (lần liên hệ):
+Khách muốn hội nghị tri ân 120 khách trong một buổi chiều, có tiệc trà giữa giờ. Ưu tiên khách sạn trung tâm. Hẹn gửi báo giá trong 2 ngày.
+
+Tên sự kiện:
+Hội nghị tri ân khách hàng Sora 2027
+
+Công ty / đơn vị:
+Công ty CP Phần mềm Sora
+
+Nội dung chương trình:
+13:30 Đón khách, check-in; 14:00 Khai mạc; 14:20 Giới thiệu sản phẩm mới; 15:15 Tiệc trà; 15:45 Toạ đàm cùng khách hàng; 16:45 Trao kỷ niệm chương; 17:15 Bế mạc, chụp ảnh
+
+============================================================
+3. QUẢN LÝ LẬP BÁO GIÁ
+============================================================
+Các giai đoạn / thời hạn thanh toán:
+Đặt cọc 40% khi ký hợp đồng, 60% sau khi nghiệm thu sự kiện
+
+Điều kiện cung cấp dịch vụ:
+Báo giá áp dụng cho 120 khách và ngày tổ chức nêu trong hồ sơ. Thay đổi số khách hoặc địa điểm cần báo trước ít nhất 7 ngày.
+
+Nội dung khách hàng cần lưu ý:
+Quý khách chốt danh sách khách mời trước sự kiện 7 ngày. Địa điểm cần đặt cọc trước 20 ngày.
+
+Chi phí đã bao gồm:
+Vận chuyển trong nội thành, nhân sự vận hành, lắp đặt và tháo dỡ
+
+Chi phí chưa bao gồm:
+Khách mời ăn thêm ngoài số lượng, trang trí phát sinh theo yêu cầu, phí ngoài giờ của địa điểm
+
+Khách yêu cầu điều chỉnh:
+Nhờ giảm màn hình LED xuống 18 m² và bổ sung một phiên dịch tiếng Anh.
+
+============================================================
+4. QUẢN LÝ SỰ KIỆN LẬP KẾ HOẠCH VÀ THEO DÕI
+============================================================
+Tóm tắt kế hoạch:
+Chuẩn bị trong 4 tuần. Chốt địa điểm và thiết kế ở 2 tuần đầu, sản xuất tuần 3, lắp đặt và tổng duyệt trước sự kiện 1 ngày.
+
+Nội dung nhắc nhở:
+Việc này còn 2 ngày là đến hạn. Nhờ bạn cập nhật tiến độ và báo nếu cần hỗ trợ.
+
+Lý do gia hạn:
+Nhà cung cấp giao mẫu chậm 1 ngày, đã thống nhất lại lịch giao.
+
+Trả lời góp ý của khách:
+Dạ, bên em đã chỉnh màu theo logo mới và gửi bản xem trước trong chiều nay ạ.
+
+Kết quả công bố (phần khách xem):
+Sân khấu 60 m² và màn hình LED 24 m² đã lắp xong, chạy thử đạt. Quý khách có thể duyệt chương trình từ 15h.
+
+Tiêu đề bản tin:
+Lịch tổng duyệt chương trình
+
+Nội dung bản tin:
+Tổng duyệt lúc 15h ngày trước sự kiện tại hội trường chính. Mời đại diện quý công ty có mặt để duyệt sân khấu, âm thanh và nội dung trình chiếu.
+
+============================================================
+5. NHÂN VIÊN LÀM VIỆC (nhanvien@evora.test → Công việc của tôi)
+============================================================
+Dự toán – Tên khoản / Số lượng / Đơn giá:
+Thuê màn hình LED 24 m²
+1
+23000000
+
+Vận chuyển và dự phòng
+1
+1500000
+
+Căn cứ tính:
+So giá 2 nhà cung cấp, chọn bên có lắp đặt và kỹ thuật viên trực.
+
+Nội dung đã thực hiện:
+Đã khảo sát hội trường, đo điện và chốt vị trí đặt màn hình. Nhà cung cấp xác nhận giao trước 1 ngày.
+
+Vấn đề / rủi ro:
+Thang hàng của khách sạn hẹp, khung màn hình phải tháo rời khi vận chuyển. Cần thêm 2 giờ lắp đặt.
+
+============================================================
+6. BÁO CÁO TỔNG KẾT (qlsk@evora.test → Lễ kỷ niệm 10 năm An Khang → Báo cáo)
+============================================================
+Kết quả chung:
+Đón 176/180 khách. Chương trình đúng kịch bản, kết thúc lúc 22h. Phần phim tư liệu và vinh danh được khách khen nhiều nhất.
+
+Điều làm đúng ý:
+Đội kỹ thuật có mặt trước 4 giờ nên tổng duyệt đủ các phần. Đón khách theo khu vực, không ùn ở cửa.
+
+Điều chưa đúng ý:
+Ba việc phải bổ sung sau khi quản lý kiểm tra: ảnh khảo sát địa điểm, kích thước file backdrop và thời lượng trong danh sách cảnh quay. Đều xử lý xong trong ngày.
+
+Giải trình chi phí:
+Tổng thực chi nằm trong dự toán. Tiệc bàn và sân khấu vượt nhẹ do tăng thêm một bàn khách mời và gia cố bậc lên sân khấu.
+
+Bài học rút ra:
+Yêu cầu nhà cung cấp gửi biên bản có chữ ký ngay khi giao. Chốt số khách trước 7 ngày.
+
+Lời tổng kết gửi khách hàng:
+Evora cảm ơn Công ty CP Vận tải An Khang đã tin tưởng. Lễ kỷ niệm 10 năm đã diễn ra trọn vẹn với 176 khách tham dự, các hạng mục trong hợp đồng được bàn giao đầy đủ.
+
+Đề xuất cho lần sau:
+Với quy mô gần 200 khách, quý khách nên chốt danh sách trước 10 ngày để sắp chỗ ngồi theo từng phòng ban.
+
+------------------------------------------------------------
+Quản lý chung trả lại báo cáo (nếu muốn minh họa):
+Nhờ bổ sung lý do tiệc bàn vượt dự toán và cách tránh ở sự kiện sau.
+
+============================================================
+7. KHÁCH PHẢN HỒI
+============================================================
+Góp ý công việc:
+Phần phát biểu của Giám đốc bên tôi khoảng 7 phút, nhờ điều chỉnh lại thời lượng.
+
+Yêu cầu thay đổi:
+Bổ sung 15 khách từ chi nhánh Đà Nẵng, nhờ kiểm tra sức chứa và suất ăn.
+
+Đánh giá sau sự kiện:
+Chương trình đúng giờ, đội ngũ nhiệt tình, âm thanh tốt. Chúng tôi sẽ tiếp tục hợp tác năm sau.

@@ -82,7 +82,7 @@ impl PgEventRepository {
     }
 
     /// UC-18 bước 10–14: kiểm lại trong giao dịch (trạng thái, công việc) rồi hoàn tất
-    pub(super) async fn complete_event(&self, event_id: Uuid, actor: Uuid, note: &str, money: ClosureMoney, warnings: &[String], outbox: Outbox<'_, Event>) -> Result<Event, EventError> {
+    pub(super) async fn complete_event(&self, event_id: Uuid, actor: Uuid, note: &str, money: ClosureMoney, warnings: &[String], snapshot: &serde_json::Value, outbox: Outbox<'_, Event>) -> Result<Event, EventError> {
         let mut tx = self.pool.begin().await.map_err(db_error)?;
         let old: String = sqlx::query_scalar("SELECT status FROM events WHERE id=$1 FOR UPDATE").bind(event_id).fetch_optional(&mut *tx).await.map_err(db_error)?.ok_or(EventError::NotFound)?;
         match old.as_str() {
@@ -103,6 +103,11 @@ impl PgEventRepository {
         sqlx::query("INSERT INTO event_closures(event_id,result_note,revenue,revenue_net,total_cost,warnings,completed_by,previous_status) VALUES($1,$2,$3,$4,$5,$6,$7,$8)")
             .bind(event_id).bind(note).bind(money.revenue).bind(money.revenue_net).bind(money.total_cost).bind(sqlx::types::Json(warnings)).bind(actor).bind(&old)
             .execute(&mut *tx).await.map_err(db_error)?;
+        let approved = sqlx::query("UPDATE event_reports SET status='approved',reviewed_by=$2,reviewed_at=now(),review_note=NULL,snapshot=$3 WHERE event_id=$1 AND status='submitted'")
+            .bind(event_id).bind(actor).bind(snapshot).execute(&mut *tx).await.map_err(db_error)?.rows_affected();
+        if approved == 0 {
+            return Err(EventError::Locked("Báo cáo tổng kết không còn chờ duyệt – vui lòng tải lại trang".into()));
+        }
         let saved = event_row(row);
         write_outbox(&mut tx, &outbox(&saved)).await?;
         tx.commit().await.map_err(db_error)?;
