@@ -39,7 +39,7 @@ export function LoginPage() {
     if (!facebookConfigured) { setError('Đăng nhập Facebook chưa được cấu hình (thiếu Facebook App ID).'); return }
     setFacebookLoading(true)
     try {
-      finish(await loginWithFacebook(await signInWithFacebook()))
+      finish(await loginWithFacebook(await signInWithFacebook()), from, true)
     } catch (reason) {
       setError((reason as Error).message)
     } finally {
@@ -49,14 +49,15 @@ export function LoginPage() {
 
   const from = (location.state as { from?: string } | null)?.from
 
-  const finish = (user: User, returnTo = from) => {
-    if (user.role !== 'CUSTOMER') {
+  // Cổng nhân viên không có nút Google/Facebook, nên tài khoản nội bộ đăng nhập bằng mạng xã hội ở đây được vào thẳng /app
+  const finish = (user: User, returnTo = from, social = false) => {
+    if (user.role !== 'CUSTOMER' && !social) {
       logout()
       setError('Đây là tài khoản nội bộ. Vui lòng đăng nhập tại Cổng nhân viên.')
       return
     }
     toast.success(`Chào mừng trở lại, ${user.full_name.split(' ').at(-1)}!`)
-    navigate(returnTo?.startsWith('/khach-hang') ? returnTo : homePath(user), { replace: true })
+    navigate(user.role === 'CUSTOMER' && returnTo?.startsWith('/khach-hang') ? returnTo : homePath(user), { replace: true })
   }
 
   const submit = async (event: FormEvent) => {
@@ -83,7 +84,7 @@ export function LoginPage() {
   const finishGoogle = async (token: string, returnTo?: string) => {
     setGoogleLoading(true)
     try {
-      finish(await loginWithGoogle(await googleProfile(token)), returnTo)
+      finish(await loginWithGoogle(await googleProfile(token)), returnTo, true)
     } catch (reason) {
       setError((reason as Error).message)
     } finally {
