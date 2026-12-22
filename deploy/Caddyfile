@@ -29,7 +29,8 @@ www.{$DOMAIN} {
 		handle_path /api/events/* {
 			reverse_proxy event:8083
 		}
-		handle /api/files /api/files/* {
+		@files path /api/files /api/files/*
+		handle @files {
 			uri strip_prefix /api
 			reverse_proxy file:8084
 		}
