@@ -96,6 +96,7 @@ pub fn router(cases: Arc<EventUseCases>, identity: Arc<dyn IdentityProvider>, in
         .route("/events/{id}/plan", get(get_plan).put(save_plan))
         .route("/events/{id}/plan/submit", post(submit_plan))
         .route("/events/{id}/plan/suggestions", get(plan_suggestions))
+        .route("/events/{id}/plan/ai-suggestions", post(ai_plan_suggestions))
         .route("/events/{id}/plan/review", post(review_plan))
         .route("/events/{id}/assignments/complete", post(complete_staffing))
         .route("/events/{id}/costs", get(list_costs).post(record_cost))
@@ -107,6 +108,7 @@ pub fn router(cases: Arc<EventUseCases>, identity: Arc<dyn IdentityProvider>, in
             get(get_event_review).post(review_event),
         )
         .route("/tasks/{id}/assignees", post(assign_task))
+        .route("/schedule-conflicts", post(schedule_conflicts))
         .route("/tasks/{id}/progress", put(update_task_progress))
         // UC-11 (T-304): nhân viên thực hiện công việc
         .route("/tasks/mine", get(my_tasks))
@@ -270,6 +272,12 @@ fn map_error(e: EventError) -> ApiError {
         EventError::FileServiceUnavailable => ApiError {
             code: "FILE_SERVICE_UNAVAILABLE",
             message: "Chưa kiểm tra được tài liệu minh chứng, vui lòng thử lại sau",
+            status: StatusCode::SERVICE_UNAVAILABLE,
+            details: None,
+        },
+        EventError::AiUnavailable => ApiError {
+            code: "AI_UNAVAILABLE",
+            message: "Chưa gọi được trợ lý AI, vui lòng dùng gợi ý thường hoặc thử lại sau",
             status: StatusCode::SERVICE_UNAVAILABLE,
             details: None,
         },

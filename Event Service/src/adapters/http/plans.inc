@@ -23,6 +23,14 @@ async fn plan_suggestions(
 ) -> Result<Json<EventPlanSuggestion>, ApiError> {
     Ok(Json(s.cases.plan_suggestions(&p, id).await.map_err(map_error)?))
 }
+/// EV-S12: gợi ý theo luật + việc AI bổ sung (POST vì mỗi lần gọi tốn phí và cho kết quả khác)
+async fn ai_plan_suggestions(
+    State(s): State<StateData>,
+    Extension(p): Extension<Principal>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<AiPlanSuggestion>, ApiError> {
+    Ok(Json(s.cases.ai_plan_suggestions(&p, id).await.map_err(map_error)?))
+}
 /// UC-09: Quản lý xác nhận / yêu cầu chỉnh sửa kế hoạch
 async fn review_plan(
     State(s): State<StateData>,

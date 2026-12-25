@@ -25,6 +25,14 @@ async fn assign_task(
     s.cases.assign_task(&p, id, i).await.map_err(map_error)?;
     Ok(StatusCode::NO_CONTENT)
 }
+/// EV-S11: kiểm trùng lịch nhân sự (chỉ đọc, nhận lô dòng nên dùng POST)
+async fn schedule_conflicts(
+    State(s): State<StateData>,
+    Extension(p): Extension<Principal>,
+    Json(i): Json<ScheduleCheck>,
+) -> Result<Json<Vec<ScheduleConflicts>>, ApiError> {
+    Ok(Json(s.cases.schedule_conflicts(&p, i).await.map_err(map_error)?))
+}
 /// UC-10 bước 8: QLSK "Hoàn tất phân công"
 async fn complete_staffing(
     State(s): State<StateData>,

@@ -24,6 +24,12 @@ pub enum DeliveryError {
     Rejected(String),
 }
 
+/// EV-S12: AI đề xuất công việc còn thiếu cho kế hoạch. Chỉ là gợi ý; lỗi ⇒ `AiUnavailable`.
+#[async_trait]
+pub trait PlanAdvisor: Send + Sync {
+    async fn suggest_tasks(&self, context: &AiPlanContext) -> Result<Vec<AiTaskIdea>, EventError>;
+}
+
 /// T-304: hỏi File Service số tệp minh chứng (document_type = evidence) đang hoạt động của một báo cáo công việc.
 /// Không hỏi được ⇒ `FileServiceUnavailable` (fail-closed).
 #[async_trait]
@@ -498,6 +504,8 @@ pub trait EventRepository: Send + Sync {
         input: AssignTask,
         outbox: Outbox<'_, ()>,
     ) -> Result<(), EventError>;
+    /// EV-S11: việc chưa xong của `users` ở sự kiện khác (không phải `exclude_event`) còn hoạt động, có khoảng thời gian chạm [from, to]
+    async fn busy_tasks(&self, users: &[Uuid], exclude_event: Uuid, from: chrono::DateTime<chrono::Utc>, to: chrono::DateTime<chrono::Utc>) -> Result<Vec<BusyTask>, EventError>;
     // ---- UC-11 (T-304): nhân viên thực hiện công việc. Hàm ghi khóa dòng công việc, kiểm trạng thái trong giao dịch.
     /// "Công việc của tôi": công việc được giao cho `user` (kèm sự kiện, thời điểm bắt đầu / gửi xác nhận)
     async fn my_tasks(&self, user: Uuid) -> Result<Vec<TaskDetail>, EventError>;

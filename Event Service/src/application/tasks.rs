@@ -50,6 +50,21 @@ impl EventUseCases {
         }
         self.repository.assign_task(id, p.user_id, input, &move |_: &()| outbox.clone()).await
     }
+    /// EV-S11: cảnh báo trùng lịch – chỉ QLSK phụ trách hoặc Quản lý; không chặn phân công.
+    /// Không hỏi được CSDL thì trả lỗi như mọi truy vấn khác (P1), giao diện báo "chưa kiểm được trùng lịch".
+    pub async fn schedule_conflicts(&self, p: &Principal, check: ScheduleCheck) -> Result<Vec<ScheduleConflicts>, EventError> {
+        p.ensure_any_permission(&[perm::EVENT_MANAGE, perm::EVENT_SUPERVISE])?;
+        if !p.is_supervisor() && self.repository.event_manager(check.event_id).await? != p.user_id {
+            return Err(EventError::Forbidden);
+        }
+        validate_schedule_check(&check)?;
+        let Some((from, to)) = probes_span(&check.items) else { return Ok(Vec::new()) };
+        let mut users: Vec<Uuid> = check.items.iter().map(|item| item.user_id).collect();
+        users.sort_unstable();
+        users.dedup();
+        let busy = self.repository.busy_tasks(&users, check.event_id, from, to).await?;
+        Ok(find_schedule_conflicts(&check.items, &busy, check.event_id))
+    }
     /// UC-10 bước 8-11: QLSK phụ trách "Hoàn tất phân công" → sự kiện "Đã phân công", thông báo từng nhân viên được giao
     pub async fn complete_staffing(&self, p: &Principal, event_id: Uuid) -> Result<Event, EventError> {
         p.ensure_permission(perm::EVENT_MANAGE)?;

@@ -8,7 +8,7 @@ import { PROJECT_ROLES, type PlanDraft, type StaffOption } from './planDraft'
 import { PlanTable } from './PlanTable'
 
 /** Biểu mẫu lập kế hoạch: Team dự án → bảng giai đoạn / công việc đánh số */
-export function PlanEditor({ draft, onChange, staff, memberName, managerId, items }: { items: ApiQuotationItem[]; draft: PlanDraft; onChange: (next: PlanDraft) => void; staff: StaffOption[]; memberName: (id: string) => string; managerId: string }) {
+export function PlanEditor({ eventId, draft, onChange, staff, memberName, managerId, items }: { eventId?: string; items: ApiQuotationItem[]; draft: PlanDraft; onChange: (next: PlanDraft) => void; staff: StaffOption[]; memberName: (id: string) => string; managerId: string }) {
   // Bỏ thành viên khỏi team thì gỡ luôn khỏi các công việc đang giao
   const removeMember = (userId: string) => onChange({
     ...draft,
@@ -24,7 +24,7 @@ export function PlanEditor({ draft, onChange, staff, memberName, managerId, item
     <div className="space-y-5">
       <TeamEditor draft={draft} onChange={onChange} staff={staff} nameOf={nameOf} isManager={isManager} onRemove={removeMember} />
       <Textarea rows={2} value={draft.summary} onChange={(e) => onChange({ ...draft, summary: e.target.value })} placeholder="Tóm tắt kế hoạch, mục tiêu chung (không bắt buộc)" aria-label="Tóm tắt kế hoạch" />
-      <PlanTable draft={draft} onChange={onChange} items={items} team={team} />
+      <PlanTable eventId={eventId} draft={draft} onChange={onChange} items={items} team={team} />
     </div>
   )
 }
@@ -36,10 +36,14 @@ function TeamEditor({ draft, onChange, staff, nameOf, isManager, onRemove }: { d
   // Giao nhanh: dồn mọi công việc chưa có người phụ trách cho một thành viên, rồi chỉnh lại từng việc nếu cần
   const unassigned = draft.tasks.filter((t) => !t.lead).length
   const assignRest = (userId: string) => onChange({ ...draft, tasks: draft.tasks.map((t) => (t.lead ? t : { ...t, lead: userId, collaborators: t.collaborators.filter((id) => id !== userId) })) })
+  const members = draft.team.filter((m) => !isManager(m.userId))
   const workload = (userId: string) => draft.tasks.filter((t) => t.lead === userId || t.collaborators.includes(userId)).length
   return (
     <Card>
-      <CardHeader title={<span className="flex items-center gap-2"><Users className="size-4 text-brand-600" />Team dự án</span>} description={`${draft.team.length} thành viên · người được giao công việc phải thuộc team`} />
+      <CardHeader title={<span className="flex items-center gap-2"><Users className="size-4 text-brand-600" />Team dự án</span>} description={`${draft.team.length} thành viên · người được giao công việc phải thuộc team`}
+        action={unassigned > 0 && members.length > 0 ? (
+          <Select value="" onChange={(e) => e.target.value && assignRest(e.target.value)} placeholder={`Giao ${unassigned} việc còn trống cho…`} options={members.map((m) => ({ value: m.userId, label: nameOf(m.userId) }))} aria-label="Giao các việc chưa có người phụ trách" />
+        ) : undefined} />
       <datalist id="project-roles">{PROJECT_ROLES.map((r) => <option key={r} value={r} />)}</datalist>
       <div className="space-y-2 p-4">
         {draft.team.map((m) => isManager(m.userId) ? (
@@ -48,14 +52,11 @@ function TeamEditor({ draft, onChange, staff, nameOf, isManager, onRemove }: { d
           <div key={m.userId} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 max-sm:[&>:nth-child(2)]:order-last max-sm:[&>:nth-child(2)]:col-span-full sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto_auto]">
             <span className="truncate text-sm font-medium text-slate-900">{nameOf(m.userId)}</span>
             <Input list="project-roles" value={m.role} onChange={(e) => onChange({ ...draft, team: draft.team.map((x) => (x.userId === m.userId ? { ...x, role: e.target.value } : x)) })} placeholder="Vai trò / bộ phận" aria-label="Vai trò trong dự án" />
-            <span className="flex items-center gap-2 text-xs text-slate-500 tabular-nums">
-              {workload(m.userId)} việc
-              {unassigned > 0 && <Button size="sm" variant="secondary" onClick={() => assignRest(m.userId)}>Giao {unassigned} việc còn trống</Button>}
-            </span>
+            <span className="text-xs text-slate-500 tabular-nums">{workload(m.userId)} việc</span>
             <IconButton label="Bỏ khỏi team" size="sm" onClick={() => onRemove(m.userId)} className="hover:text-red-600"><Trash2 className="size-4" /></IconButton>
           </div>
         ))}
-        {!draft.team.some((m) => !isManager(m.userId)) && <p className="text-sm text-amber-700">Chưa có nhân viên thực hiện – thêm vào team để phân công công việc.</p>}
+        {!members.length && <p className="text-sm text-amber-700">Chưa có nhân viên thực hiện – thêm vào team để phân công công việc.</p>}
         <div className="flex gap-2 pt-1">
           <div className="flex-1"><Select value={pick} onChange={(e) => setPick(e.target.value)} placeholder={available.length ? '— Chọn nhân viên —' : 'Đã thêm hết nhân viên thực hiện'} options={available.map((s) => ({ value: s.id, label: s.title ? `${s.name} · ${s.title}` : s.name }))} aria-label="Nhân viên" /></div>
           <Button variant="secondary" icon={<UserPlus className="size-4" />} disabled={!pick} onClick={() => { onChange({ ...draft, team: [...draft.team, { userId: pick, role: '' }] }); setPick('') }}>Thêm vào team</Button>

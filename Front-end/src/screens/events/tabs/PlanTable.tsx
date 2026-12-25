@@ -1,13 +1,14 @@
 // Bảng kế hoạch đánh số như mục lục: 1. Địa điểm → 1.1 Thuê hội trường | Bắt đầu | Kết thúc | Ưu tiên | Người phụ trách.
 // Mỗi công việc một dòng, sửa ngay trong bảng; thông tin ít dùng (phối hợp, nguồn lực, tiền nhiệm…) nằm ở khung chi tiết bên phải.
 import { useState, type ReactNode } from 'react'
-import { ChevronDown, Paperclip, Plus, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { AlertTriangle, ChevronDown, Paperclip, Plus, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { Badge } from '../../../components/ui/Badge'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { Card } from '../../../components/ui/Card'
 import { Checkbox, Input, Segmented, Select, Textarea } from '../../../components/ui/Form'
 import { Drawer } from '../../../components/ui/Overlay'
 import type { ApiPlanView, ApiQuotationItem, ApiResourceType } from '../../../data/api/contracts'
+import { describeBusy, probeKey, useScheduleConflicts, type ScheduleConflicts, type ScheduleProbe } from '../../../data/api/schedule'
 import { cn, dateTime, uid } from '../../../utils/format'
 import { newTask, phaseSpan, PRIORITIES, RESOURCE_TYPES, taskGaps, taskItemSummary, type PhaseDraft, type PlanDraft, type ResourceDraft, type TaskDraft, type TeamDraft } from './planDraft'
 
@@ -35,8 +36,8 @@ function Cell({ label, children, className }: { label: string; children: ReactNo
   return <div className={cn('min-w-0', className)}><span className="mb-0.5 block text-xs text-slate-500 xl:hidden">{label}</span>{children}</div>
 }
 
-export function PlanTable({ draft, onChange, items, team }: {
-  draft: PlanDraft; onChange: (next: PlanDraft) => void; items: ApiQuotationItem[]; team: Member[]
+export function PlanTable({ eventId, draft, onChange, items, team }: {
+  eventId?: string; draft: PlanDraft; onChange: (next: PlanDraft) => void; items: ApiQuotationItem[]; team: Member[]
 }) {
   const [collapsed, setCollapsed] = useState<string[]>([])
   const [filter, setFilter] = useState<Filter>('all')
@@ -59,6 +60,10 @@ export function PlanTable({ draft, onChange, items, team }: {
   const count = (key: Filter) => draft.tasks.filter(passes[key]).length
   const editing = draft.tasks.find((t) => t.key === openTask)
   const allCollapsed = draft.phases.length > 0 && draft.phases.every((p) => collapsed.includes(p.key))
+  // EV-S11: người được giao đang có việc ở sự kiện khác trùng khoảng thời gian – chỉ cảnh báo
+  const { conflicts, failed } = useScheduleConflicts(eventId, schedulePlan(draft.tasks))
+  const clashOf = (task: TaskDraft) => taskPeople(task).map((user) => conflicts.get(probeKey(task.key, user))).filter((c): c is ScheduleConflicts => !!c)
+  const clashing = draft.tasks.filter((t) => clashOf(t).length > 0).length
 
   return (
     <div className="space-y-3">
@@ -68,6 +73,8 @@ export function PlanTable({ draft, onChange, items, team }: {
         ]} />
         <Button size="sm" variant="ghost" onClick={() => setCollapsed(allCollapsed ? [] : draft.phases.map((p) => p.key))}>{allCollapsed ? 'Mở tất cả' : 'Thu gọn tất cả'}</Button>
       </div>
+      {clashing > 0 && <p role="status" className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 ring-1 ring-amber-200"><AlertTriangle className="mt-0.5 size-4 shrink-0" />{clashing} công việc có người đang được giao việc ở sự kiện khác cùng thời gian. Vẫn lưu được; xem từng dòng để quyết định.</p>}
+      {failed && <p role="status" className="text-sm text-slate-600">Chưa kiểm được trùng lịch nhân sự (máy chủ không trả lời). Kế hoạch vẫn lưu được.</p>}
       <Card>
         <HeadRow />
         {groups.map(({ key, phase, no, tasks }) => {
@@ -100,7 +107,7 @@ export function PlanTable({ draft, onChange, items, team }: {
               </div>
               {open && <ul className="divide-y divide-slate-100">
                 {shown.map((task) => (
-                  <TaskRow key={task.key} no={numbers.get(task.key)!} task={task} team={team} item={items.find((i) => i.id === task.itemId)} fromQuote={items.length > 0}
+                  <TaskRow key={task.key} no={numbers.get(task.key)!} task={task} team={team} item={items.find((i) => i.id === task.itemId)} clashes={clashOf(task)}
                     onChange={(patch) => setTask(task.key, patch)} onOpen={() => setOpenTask(task.key)} onRemove={() => removeTask(task.key)} />
                 ))}
               </ul>}
@@ -122,11 +129,30 @@ export function PlanTable({ draft, onChange, items, team }: {
   )
 }
 
+const toIso = (value: string) => (value ? new Date(value).toISOString() : undefined)
+const taskPeople = (task: TaskDraft) => [task.lead, ...task.collaborators].filter(Boolean)
+/** Một dòng kiểm cho mỗi người của mỗi công việc đã có hạn */
+const schedulePlan = (tasks: TaskDraft[]): ScheduleProbe[] =>
+  tasks.filter((t) => t.due).flatMap((t) => taskPeople(t).map((user) => ({ key: probeKey(t.key, user), user_id: user, start: toIso(t.start), end: toIso(t.due) })))
+
+/** Dòng cảnh báo dưới công việc: ai đang trùng, ở đâu; chi tiết khi rê chuột */
+function ClashNote({ clashes, team }: { clashes: ScheduleConflicts[]; team: Member[] }) {
+  if (!clashes.length) return null
+  const nameOf = (id: string) => team.find((m) => m.userId === id)?.name ?? 'Một người'
+  const detail = clashes.flatMap((c) => c.conflicts.map((t) => `${nameOf(c.user_id)}: ${describeBusy(t, dateTime)}`)).join('\n')
+  return (
+    <p className="flex items-start gap-1 px-1.5 text-xs text-amber-800" title={detail}>
+      <AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden />
+      <span>Trùng lịch: {clashes.map((c) => `${nameOf(c.user_id)} (${c.total} việc ở ${c.conflicts[0].event_name}${c.conflicts.length > 1 || c.total > 1 ? '…' : ''})`).join('; ')}</span>
+    </p>
+  )
+}
+
 const memberLabel = (m: Member) => (m.role ? `${m.name} · ${m.role}` : m.name)
 const withLead = (task: TaskDraft, lead: string): TaskDraft => ({ ...task, lead, collaborators: task.collaborators.filter((id) => id !== lead) })
 
-function TaskRow({ no, task, team, item, fromQuote, onChange, onOpen, onRemove }: {
-  no: string; task: TaskDraft; team: Member[]; item?: ApiQuotationItem; fromQuote: boolean
+function TaskRow({ no, task, team, item, clashes, onChange, onOpen, onRemove }: {
+  no: string; task: TaskDraft; team: Member[]; item?: ApiQuotationItem; clashes: ScheduleConflicts[]
   onChange: (patch: Partial<TaskDraft>) => void; onOpen: () => void; onRemove: () => void
 }) {
   // Ngày / người phụ trách còn trống đã tô màu ngay tại ô; dòng nhắc chỉ nêu phần nằm trong khung chi tiết
@@ -140,14 +166,14 @@ function TaskRow({ no, task, team, item, fromQuote, onChange, onOpen, onRemove }
           {/* Tự cao theo nội dung để tên dài không bị cắt */}
           <textarea rows={1} value={task.title} onChange={(e) => onChange({ title: e.target.value.replace(/\n/g, ' ') })} placeholder="Tên công việc *" aria-label={`Tên công việc ${no}`}
             className={cn(CELL, 'block !h-auto min-h-9 resize-none !px-1.5 py-2 leading-5 font-medium [field-sizing:content]', !task.title.trim() && EMPTY)} />
-          <div className="flex min-w-0 items-center gap-2 px-1.5 text-xs">
-            <button type="button" role="switch" aria-checked={task.evidence} aria-label={`Cần minh chứng ${no}`} onClick={() => onChange({ evidence: !task.evidence })} title="Bấm để đổi: công việc có cần tệp minh chứng khi hoàn thành không"
-              className={cn('inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 font-medium ring-1 ring-inset', task.evidence ? 'bg-brand-50 text-brand-700 ring-brand-200 hover:bg-brand-100' : 'bg-white text-slate-600 ring-slate-300 hover:bg-slate-50')}>
-              {task.evidence && <Paperclip className="size-3" />}{task.evidence ? 'Cần minh chứng' : 'Không cần minh chứng'}
-            </button>
-            {fromQuote && <span className="truncate text-slate-500" title={item ? taskItemSummary(task.title, item) : undefined}>{item ? taskItemSummary(task.title, item) : 'Việc nội bộ'}</span>}
-          </div>
+          {/* Chỉ hiện điều cần để ý; bật/tắt minh chứng đầy đủ nằm ở khung chi tiết */}
+          {(task.ai || task.evidence || item) && <div className="flex min-w-0 items-center gap-2 px-1.5 text-xs">
+            {task.ai && <Badge tone="indigo" dot={false}>AI gợi ý</Badge>}
+            {task.evidence && <span className="inline-flex shrink-0 items-center gap-1 text-brand-700" title="Cần tệp minh chứng khi hoàn thành"><Paperclip className="size-3" aria-hidden />Minh chứng</span>}
+            {item && <span className="truncate text-slate-500" title={taskItemSummary(task.title, item)}>{taskItemSummary(task.title, item)}</span>}
+          </div>}
           {gaps.length > 0 && <p className="px-1.5 text-xs text-amber-700">Còn thiếu: {gaps.join(', ')}</p>}
+          <ClashNote clashes={clashes} team={team} />
         </div>
       </div>
       <Cell label="Bắt đầu" className="max-sm:col-span-2"><input type="datetime-local" value={task.start} onChange={(e) => onChange({ start: e.target.value })} aria-label={`Bắt đầu ${no}`} className={cn(CELL, 'xl:px-1 xl:text-[13px]', !task.start && EMPTY)} /></Cell>
