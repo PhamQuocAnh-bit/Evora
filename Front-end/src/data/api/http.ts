@@ -96,9 +96,11 @@ export const session = {
   },
 }
 
-async function rawFetch(service: ServiceName, path: string, init: RequestInit & { auth?: boolean } = {}) {
+type Init = RequestInit & { auth?: boolean; timeoutMs?: number }
+
+async function rawFetch(service: ServiceName, path: string, { timeoutMs = TIMEOUT_MS, ...init }: Init = {}) {
   const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), TIMEOUT_MS)
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs)
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
   if (init.body) headers.set('Content-Type', 'application/json')
@@ -147,7 +149,7 @@ function codeFromStatus(status: number) {
   return known[status] ?? (status >= 500 ? 'INTERNAL_ERROR' : 'REQUEST_ERROR')
 }
 
-export async function request<T>(service: ServiceName, path: string, init: RequestInit & { auth?: boolean } = {}): Promise<T> {
+export async function request<T>(service: ServiceName, path: string, init: Init = {}): Promise<T> {
   let response = await rawFetch(service, path, init)
   if (response.status === 401 && init.auth !== false && session.refreshToken()) {
     if (await refreshSession()) {
@@ -169,6 +171,8 @@ export async function request<T>(service: ServiceName, path: string, init: Reque
 export const http = {
   get: <T>(service: ServiceName, path: string) => request<T>(service, path),
   post: <T>(service: ServiceName, path: string, body?: unknown, auth = true) => request<T>(service, path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body), auth }),
+  // Việc chạy lâu (vd. AI gợi ý kế hoạch – EV-S12): chờ lâu hơn mức 15 giây mặc định
+  postSlow: <T>(service: ServiceName, path: string, timeoutMs: number) => request<T>(service, path, { method: 'POST', timeoutMs }),
   put: <T>(service: ServiceName, path: string, body?: unknown) => request<T>(service, path, { method: 'PUT', body: body === undefined ? undefined : JSON.stringify(body) }),
   patch: <T>(service: ServiceName, path: string, body: unknown) => request<T>(service, path, { method: 'PATCH', body: JSON.stringify(body) }),
   del: <T>(service: ServiceName, path: string) => request<T>(service, path, { method: 'DELETE' }),

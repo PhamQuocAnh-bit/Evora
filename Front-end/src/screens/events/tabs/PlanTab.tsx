@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, FileText, Plus, RefreshCw, Save, Send, ThumbsDown, ThumbsUp } from 'lucide-react'
+import { AlertTriangle, FileText, Plus, RefreshCw, Save, Send, Sparkles, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { Badge } from '../../../components/ui/Badge'
 import { Button } from '../../../components/ui/Button'
 import { Alert, Card, CardHeader, EmptyState } from '../../../components/ui/Card'
@@ -15,7 +15,7 @@ import { useStore } from '../../../data/store'
 import type { EventRecord } from '../../../types/models'
 import { dateTime } from '../../../utils/format'
 import { PlanEditor } from './PlanEditor'
-import { applySuggestion, draftFromView, itemSummary, payloadFromDraft, RESOURCE_TYPES, totalResources, uncoveredItems, type PlanDraft, type StaffOption } from './planDraft'
+import { aiAdditions, applySuggestion, draftFromView, itemSummary, payloadFromDraft, RESOURCE_TYPES, totalResources, uncoveredItems, type PlanDraft, type StaffOption } from './planDraft'
 import { PlanTableView } from './PlanTable'
 import { canBeAssigned } from '../../../constants/roles'
 
@@ -35,6 +35,7 @@ export function PlanTab({ event, isOwner, isManager }: { event: EventRecord; isO
   const [draft, setDraft] = useState<PlanDraft | null>(null)
   const [loadError, setLoadError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [aiBusy, setAiBusy] = useState(false)
   const [missing, setMissing] = useState('')
   const [reviewing, setReviewing] = useState<'approve' | 'request_revision' | null>(null)
   const [note, setNote] = useState('')
@@ -105,6 +106,26 @@ export function PlanTab({ event, isOwner, isManager }: { event: EventRecord; isO
       setBusy(false)
     }
   }
+  // EV-S12: AI đề xuất việc còn thiếu; chỉ thêm vào bản nháp, QLSK kiểm lại rồi mới Lưu nháp
+  const suggestWithAi = async () => {
+    if (!draft) return
+    setBusy(true)
+    setAiBusy(true)
+    try {
+      const extra = aiAdditions(draft, await planApi.aiSuggestions(event.id))
+      if (!extra.tasks.length) {
+        toast.success('AI không đề xuất thêm việc', 'Kế hoạch hiện tại đã bao quát các hạng mục báo giá')
+        return
+      }
+      setDraft((current) => current && applySuggestion(current, extra))
+      toast.success(`AI đã thêm ${extra.tasks.length} công việc`, 'Các việc có nhãn "AI gợi ý" – kiểm tra, phân công rồi bấm Lưu nháp')
+    } catch (error) {
+      toast.error('Chưa lấy được gợi ý từ AI', (error as Error).message)
+    } finally {
+      setBusy(false)
+      setAiBusy(false)
+    }
+  }
   const review = () => reviewing && run(() => planApi.review(event.id, reviewing, note.trim() || undefined), reviewing === 'approve' ? 'Đã xác nhận kế hoạch' : 'Đã gửi yêu cầu chỉnh sửa', () => { setReviewing(null); setNote('') })
 
   const resources = useMemo(() => totalResources(view?.tasks ?? []), [view])
@@ -116,7 +137,7 @@ export function PlanTab({ event, isOwner, isManager }: { event: EventRecord; isO
   const canReview = isManager && event.status === 'PLAN_REVIEW' && plan?.status === 'pending_approval'
   const items = view.quotation?.items ?? []
   const uncovered = uncoveredItems(items, view.editable ? draft.tasks.map((t) => t.itemId) : view.tasks.map((t) => t.quotation_item_id))
-  const basis = items.length ? `Căn cứ báo giá ${quotationCode(event.event_request_id)} · v${view.quotation.version}: ${items.length - uncovered.length}/${items.length} hạng mục đã có công việc` : ''
+  const basis = items.length ? `Căn cứ báo giá ${quotationCode(event.event_request_id)} · v${view.quotation.version}` : ''
   const header = (
     <CardHeader
       title={<span className="flex flex-wrap items-center gap-2">Kế hoạch tổ chức{plan && <Badge tone={PLAN_STATUS[plan.status].tone}>{PLAN_STATUS[plan.status].label}</Badge>}{plan && <span className="text-xs font-normal text-slate-500">Phiên bản {plan.version}</span>}</span>}
@@ -124,6 +145,7 @@ export function PlanTab({ event, isOwner, isManager }: { event: EventRecord; isO
       action={
         view.editable ? (
           <div className="flex flex-wrap gap-2">
+            {items.length > 0 && <Button variant="secondary" icon={<Sparkles className="size-4" />} disabled={busy} title="AI đề xuất các việc còn thiếu theo báo giá (có thể mất khoảng 1 phút); bạn kiểm tra trước khi lưu" onClick={() => void suggestWithAi()}>{aiBusy ? 'AI đang gợi ý…' : 'Gợi ý bằng AI'}</Button>}
             <Button variant="secondary" icon={<Save className="size-4" />} disabled={busy} onClick={save}>Lưu nháp</Button>
             <Button icon={<Send className="size-4" />} disabled={busy} onClick={submit}>Gửi kế hoạch</Button>
           </div>

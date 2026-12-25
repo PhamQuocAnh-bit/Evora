@@ -6,3 +6,5 @@ pub mod realtime;
 pub mod identity_client;
 pub mod notification_client;
 pub mod file_client;
+pub mod claude;
+pub mod gemini;

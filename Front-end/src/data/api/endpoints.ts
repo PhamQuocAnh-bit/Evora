@@ -1,6 +1,6 @@
 import type {
   ApiAuditPage, ApiAuthority, ApiCatalogItem, ApiCatalogKind, ApiConsultation, ApiCost, ApiCustomer, ApiCustomerPage, ApiEventReview, ApiDirectoryEntry, ApiNotification, ApiEvaluation, ApiEvent, ApiQuotation, ApiRequest, ApiRequestPage, ApiRole,
-  ApiHold, ApiHoldStatus, ApiPlannedResource, ApiPlanSuggestion, ApiPlanView, ApiActivityPage, ApiReportOverview, ApiStaffProfile, ApiStatusHistory, ApiTask, ApiUser, TokenPair,
+  ApiHold, ApiHoldStatus, ApiPlannedResource, ApiPlanSuggestion, ApiAiPlanSuggestion, ApiPlanView, ApiActivityPage, ApiReportOverview, ApiStaffProfile, ApiStatusHistory, ApiTask, ApiUser, TokenPair,
 } from './contracts'
 import { http } from './http'
 import type { ScheduleConflicts, ScheduleProbe } from './schedule'
@@ -254,6 +254,8 @@ export const planApi = {
   save: (eventId: string, input: SavePlanPayload) => http.put<ApiPlanView>('events', `/events/${eventId}/plan`, input),
   submit: (eventId: string) => http.post<unknown>('events', `/events/${eventId}/plan/submit`),
   suggestions: (eventId: string) => http.get<ApiPlanSuggestion>('events', `/events/${eventId}/plan/suggestions`),
+  // EV-S12: AI bổ sung việc còn thiếu – POST vì mỗi lần gọi tốn phí
+  aiSuggestions: (eventId: string) => http.postSlow<ApiAiPlanSuggestion>('events', `/events/${eventId}/plan/ai-suggestions`, 130_000),
   review: (eventId: string, decision: 'approve' | 'request_revision', note?: string) => http.post<unknown>('events', `/events/${eventId}/plan/review`, { decision, note }),
 }
 

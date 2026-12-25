@@ -107,7 +107,7 @@ export function PlanTable({ eventId, draft, onChange, items, team }: {
               </div>
               {open && <ul className="divide-y divide-slate-100">
                 {shown.map((task) => (
-                  <TaskRow key={task.key} no={numbers.get(task.key)!} task={task} team={team} item={items.find((i) => i.id === task.itemId)} fromQuote={items.length > 0} clashes={clashOf(task)}
+                  <TaskRow key={task.key} no={numbers.get(task.key)!} task={task} team={team} item={items.find((i) => i.id === task.itemId)} clashes={clashOf(task)}
                     onChange={(patch) => setTask(task.key, patch)} onOpen={() => setOpenTask(task.key)} onRemove={() => removeTask(task.key)} />
                 ))}
               </ul>}
@@ -151,8 +151,8 @@ function ClashNote({ clashes, team }: { clashes: ScheduleConflicts[]; team: Memb
 const memberLabel = (m: Member) => (m.role ? `${m.name} · ${m.role}` : m.name)
 const withLead = (task: TaskDraft, lead: string): TaskDraft => ({ ...task, lead, collaborators: task.collaborators.filter((id) => id !== lead) })
 
-function TaskRow({ no, task, team, item, fromQuote, clashes, onChange, onOpen, onRemove }: {
-  no: string; task: TaskDraft; team: Member[]; item?: ApiQuotationItem; fromQuote: boolean; clashes: ScheduleConflicts[]
+function TaskRow({ no, task, team, item, clashes, onChange, onOpen, onRemove }: {
+  no: string; task: TaskDraft; team: Member[]; item?: ApiQuotationItem; clashes: ScheduleConflicts[]
   onChange: (patch: Partial<TaskDraft>) => void; onOpen: () => void; onRemove: () => void
 }) {
   // Ngày / người phụ trách còn trống đã tô màu ngay tại ô; dòng nhắc chỉ nêu phần nằm trong khung chi tiết
@@ -166,13 +166,12 @@ function TaskRow({ no, task, team, item, fromQuote, clashes, onChange, onOpen, o
           {/* Tự cao theo nội dung để tên dài không bị cắt */}
           <textarea rows={1} value={task.title} onChange={(e) => onChange({ title: e.target.value.replace(/\n/g, ' ') })} placeholder="Tên công việc *" aria-label={`Tên công việc ${no}`}
             className={cn(CELL, 'block !h-auto min-h-9 resize-none !px-1.5 py-2 leading-5 font-medium [field-sizing:content]', !task.title.trim() && EMPTY)} />
-          <div className="flex min-w-0 items-center gap-2 px-1.5 text-xs">
-            <button type="button" role="switch" aria-checked={task.evidence} aria-label={`Cần minh chứng ${no}`} onClick={() => onChange({ evidence: !task.evidence })} title="Bấm để đổi: công việc có cần tệp minh chứng khi hoàn thành không"
-              className={cn('inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 font-medium ring-1 ring-inset', task.evidence ? 'bg-brand-50 text-brand-700 ring-brand-200 hover:bg-brand-100' : 'bg-white text-slate-600 ring-slate-300 hover:bg-slate-50')}>
-              {task.evidence && <Paperclip className="size-3" />}{task.evidence ? 'Cần minh chứng' : 'Không cần minh chứng'}
-            </button>
-            {fromQuote && <span className="truncate text-slate-500" title={item ? taskItemSummary(task.title, item) : undefined}>{item ? taskItemSummary(task.title, item) : 'Việc nội bộ'}</span>}
-          </div>
+          {/* Chỉ hiện điều cần để ý; bật/tắt minh chứng đầy đủ nằm ở khung chi tiết */}
+          {(task.ai || task.evidence || item) && <div className="flex min-w-0 items-center gap-2 px-1.5 text-xs">
+            {task.ai && <Badge tone="indigo" dot={false}>AI gợi ý</Badge>}
+            {task.evidence && <span className="inline-flex shrink-0 items-center gap-1 text-brand-700" title="Cần tệp minh chứng khi hoàn thành"><Paperclip className="size-3" aria-hidden />Minh chứng</span>}
+            {item && <span className="truncate text-slate-500" title={taskItemSummary(task.title, item)}>{taskItemSummary(task.title, item)}</span>}
+          </div>}
           {gaps.length > 0 && <p className="px-1.5 text-xs text-amber-700">Còn thiếu: {gaps.join(', ')}</p>}
           <ClashNote clashes={clashes} team={team} />
         </div>

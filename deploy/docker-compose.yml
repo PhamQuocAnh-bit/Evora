@@ -60,6 +60,10 @@ services:
       IDENTITY_INTERNAL_URL: http://identity:8081
       FILE_INTERNAL_URL: http://file:8084
       NOTIFICATION_INTERNAL_URL: http://notification:8085
+      # EV-S12: có GEMINI_API_KEY thì dùng Gemini, không thì Claude; để trống cả hai thì tắt AI gợi ý kế hoạch
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
 
   file:
     <<: *service

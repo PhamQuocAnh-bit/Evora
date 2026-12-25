@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::{domain::*, ports::{Company, EventRepository, EvidenceCounter, HoldStore, LiveBus}};
+use crate::{domain::*, ports::{Company, EventRepository, EvidenceCounter, HoldStore, LiveBus, PlanAdvisor}};
 
 /// Cấu hình giữ xác minh hồ sơ
 #[derive(Clone, Copy, Debug)]
@@ -20,6 +20,8 @@ pub struct EventUseCases {
     app_url: String,
     /// T-304: đếm minh chứng ở File Service (mặc định: không hỏi được ⇒ từ chối gửi xác nhận)
     evidence: Arc<dyn EvidenceCounter>,
+    /// EV-S12: AI gợi ý kế hoạch (mặc định: không có ⇒ báo AI chưa sẵn sàng)
+    plan_advisor: Option<Arc<dyn PlanAdvisor>>,
 }
 impl EventUseCases {
     pub fn new(repository: Arc<dyn EventRepository>) -> Self {
@@ -31,6 +33,7 @@ impl EventUseCases {
             company: Arc::new(crate::adapters::identity_client::NoCompany),
             app_url: "http://localhost:5173".into(),
             evidence: Arc::new(crate::adapters::file_client::NoFiles),
+            plan_advisor: None,
         }
     }
 
@@ -44,6 +47,12 @@ impl EventUseCases {
     /// T-304: File Service nội bộ – đếm minh chứng khi "Gửi xác nhận hoàn thành"
     pub fn with_evidence(mut self, evidence: Arc<dyn EvidenceCounter>) -> Self {
         self.evidence = evidence;
+        self
+    }
+
+    /// EV-S12: bật AI gợi ý công việc cho kế hoạch
+    pub fn with_plan_advisor(mut self, advisor: Arc<dyn PlanAdvisor>) -> Self {
+        self.plan_advisor = Some(advisor);
         self
     }
 

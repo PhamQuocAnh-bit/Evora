@@ -257,10 +257,12 @@ export interface ApiPlanSuggestion {
   phases: { name: string; planned_start_at: string; planned_end_at: string; objective: string | null }[]
   tasks: {
     title: string; description: string | null; phase_index: number; planned_start_at: string; due_date: string; priority: 'low' | 'medium' | 'high'
-    planned_resources: ApiPlannedResource[]; deliverable: string | null; source: 'quotation' | 'template' | 'package' | 'dossier'; quotation_item_id: string | null; estimated_hours: number | null
+    planned_resources: ApiPlannedResource[]; deliverable: string | null; source: 'quotation' | 'template' | 'package' | 'dossier' | 'ai'; quotation_item_id: string | null; estimated_hours: number | null
   }[]
   milestones: { title: string; due_at: string }[]
 }
+/** EV-S12: gợi ý theo luật + việc AI bổ sung (source = 'ai') */
+export interface ApiAiPlanSuggestion extends ApiPlanSuggestion { ai_added: number; ai_rejected: number }
 export interface ApiEventPlan {
   id: string; event_id: string; version: number; status: ApiPlanStatus; summary: string | null; resources: ApiPlannedResource[]
   submitted_by: string | null; submitted_at: string | null; reviewed_by: string | null; reviewed_at: string | null; review_note: string | null

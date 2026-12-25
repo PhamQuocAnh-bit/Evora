@@ -88,7 +88,40 @@ async fn main() -> anyhow::Result<()> {
             Arc::new(adapters::file_client::NoFiles)
         }
     };
-    let use_cases = Arc::new(EventUseCases::new(repository).with_realtime(holds, live, hold_config).with_evidence(evidence).with_company(company, std::env::var("APP_PUBLIC_URL").ok().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| "http://localhost:5173".into())));
+    // EV-S12: AI gợi ý kế hoạch – có GEMINI_API_KEY thì dùng Gemini, không thì ANTHROPIC_API_KEY dùng Claude;
+    // không có khóa nào thì tắt, nút AI báo "chưa sẵn sàng"
+    let has_key = |name: &str| std::env::var(name).map(|v| !v.trim().is_empty()).unwrap_or(false);
+    let plan_advisor: Option<Arc<dyn ports::PlanAdvisor>> = if has_key("GEMINI_API_KEY") {
+        match adapters::gemini::GeminiPlanAdvisor::from_env() {
+            Ok(advisor) => {
+                tracing::info!(model = advisor.model(), "EV-S12: AI gợi ý kế hoạch dùng Gemini");
+                Some(Arc::new(advisor))
+            }
+            Err(e) => {
+                tracing::warn!("EV-S12: không khởi tạo được Gemini ({e}) – tắt AI gợi ý kế hoạch");
+                None
+            }
+        }
+    } else if has_key("ANTHROPIC_API_KEY") {
+        match adapters::claude::ClaudePlanAdvisor::from_env() {
+            Ok(advisor) => {
+                tracing::info!("EV-S12: AI gợi ý kế hoạch dùng Claude");
+                Some(Arc::new(advisor))
+            }
+            Err(e) => {
+                tracing::warn!("EV-S12: không khởi tạo được Claude ({e}) – tắt AI gợi ý kế hoạch");
+                None
+            }
+        }
+    } else {
+        tracing::info!("Chưa cấu hình GEMINI_API_KEY hay ANTHROPIC_API_KEY – tắt AI gợi ý kế hoạch (EV-S12)");
+        None
+    };
+    let mut use_cases = EventUseCases::new(repository).with_realtime(holds, live, hold_config).with_evidence(evidence).with_company(company, std::env::var("APP_PUBLIC_URL").ok().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| "http://localhost:5173".into()));
+    if let Some(advisor) = plan_advisor {
+        use_cases = use_cases.with_plan_advisor(advisor);
+    }
+    let use_cases = Arc::new(use_cases);
     // UC-06 7a (T-004): job nền đánh dấu báo giá hết hiệu lực; chạy ngay khi khởi động rồi lặp theo chu kỳ
     let expiry_every = number("QUOTATION_EXPIRY_INTERVAL_SECS", 300).clamp(60, 3600);
     let expiry_cases = use_cases.clone();

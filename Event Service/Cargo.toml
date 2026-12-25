@@ -5,6 +5,8 @@ edition = "2024"
 
 [dependencies]
 anyhow = "1"
+# SDK Claude chính thức (beta) – EV-S12: AI gợi ý công việc cho kế hoạch
+anthropic = { version = "0.5", features = ["schemars"] }
 async-trait = "0.1"
 axum = "0.8"
 chrono = { version = "0.4", features = ["serde"] }
@@ -12,6 +14,7 @@ dotenvy = "0.15"
 jsonwebtoken = "9"
 # Giữ xác minh hồ sơ (khóa có hạn) + Pub/Sub cập nhật tức thì – Redis riêng của Evora
 redis = { version = "0.27", default-features = false, features = ["tokio-comp", "script"] }
+schemars = "1.2"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

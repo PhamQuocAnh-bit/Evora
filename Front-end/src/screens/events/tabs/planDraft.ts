@@ -8,6 +8,8 @@ export interface TaskDraft {
   key: string; id?: string; phaseKey: string; title: string; description: string; start: string; due: string
   priority: 'low' | 'medium' | 'high'; visible: boolean; resources: ResourceDraft[]
   hours: string; deliverable: string; note: string; predecessors: string[]; lead: string; collaborators: string[]
+  /** EV-S12: việc AI vừa đề xuất, chưa lưu – chỉ để hiện nhãn, không gửi lên máy chủ */
+  ai?: boolean
   /** Hạng mục báo giá mà công việc thực hiện; rỗng = việc nội bộ */
   itemId: string
   /** Cần tệp minh chứng khi hoàn thành */
@@ -119,6 +121,13 @@ export function totalResources(tasks: ApiPlanView['tasks']) {
 export const uncoveredItems = (items: ApiQuotationItem[], itemIds: (string | null | undefined)[]) => items.filter((item) => !itemIds.includes(item.id))
 
 /** Đưa hạng mục báo giá vào bản nháp: mục = giai đoạn (trùng tên thì dùng lại), mỗi hạng mục = các công việc để cung cấp nó. `onlyItems`: chỉ thêm các hạng mục này */
+/** EV-S12: chỉ lấy việc AI đề xuất mà bản nháp chưa có (so theo tên) */
+export function aiAdditions(draft: PlanDraft, suggestion: ApiPlanSuggestion): ApiPlanSuggestion {
+  const norm = (title: string) => title.trim().replace(/\s+/g, ' ').toLowerCase()
+  const have = new Set(draft.tasks.map((t) => norm(t.title)))
+  return { ...suggestion, tasks: suggestion.tasks.filter((t) => t.source === 'ai' && !have.has(norm(t.title))) }
+}
+
 export function applySuggestion(draft: PlanDraft, suggestion: ApiPlanSuggestion, onlyItems?: string[]): PlanDraft {
   const picked = suggestion.tasks.filter((t) => !onlyItems || (t.quotation_item_id && onlyItems.includes(t.quotation_item_id)))
   const phases = [...draft.phases]
@@ -134,11 +143,13 @@ export function applySuggestion(draft: PlanDraft, suggestion: ApiPlanSuggestion,
     ...newTask(phaseKeys[t.phase_index] ?? ''), title: t.title, description: t.description ?? '', start: toLocalInput(t.planned_start_at), due: toLocalInput(t.due_date),
     priority: t.priority, deliverable: t.deliverable ?? '',
     // Hạng mục khách đã mua ⇒ mặc định khách theo dõi được (UC-16); bỏ chọn ở chi tiết công việc nếu cần giữ nội bộ
-    visible: t.source === 'package' ? !!t.quotation_item_id : t.source !== 'template',
+    // Việc AI đề xuất giữ nội bộ cho đến khi QLSK chủ động cho khách theo dõi (EV-S9)
+    visible: t.source === 'ai' ? false : t.source === 'package' ? !!t.quotation_item_id : t.source !== 'template',
     hours: t.estimated_hours ? String(t.estimated_hours) : '',
     // Việc không có kết quả bàn giao (trực, đón khách…) thì không cần tệp minh chứng
     evidence: !!t.deliverable,
     itemId: t.quotation_item_id ?? '',
+    ai: t.source === 'ai',
     resources: t.planned_resources.map((r) => ({ type: r.type, name: r.name, quantity: String(r.quantity), unit: r.unit })),
   }))
   return { ...draft, phases, tasks: [...draft.tasks, ...tasks] }

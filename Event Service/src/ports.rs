@@ -24,6 +24,12 @@ pub enum DeliveryError {
     Rejected(String),
 }
 
+/// EV-S12: AI đề xuất công việc còn thiếu cho kế hoạch. Chỉ là gợi ý; lỗi ⇒ `AiUnavailable`.
+#[async_trait]
+pub trait PlanAdvisor: Send + Sync {
+    async fn suggest_tasks(&self, context: &AiPlanContext) -> Result<Vec<AiTaskIdea>, EventError>;
+}
+
 /// T-304: hỏi File Service số tệp minh chứng (document_type = evidence) đang hoạt động của một báo cáo công việc.
 /// Không hỏi được ⇒ `FileServiceUnavailable` (fail-closed).
 #[async_trait]

@@ -86,6 +86,24 @@ impl EventUseCases {
         Ok(suggest_event_plan(template.as_ref(), &quotation.items, event.start_time, event.end_time, chrono::Utc::now()))
     }
 
+    /// EV-S12: gợi ý theo luật rồi để AI bổ sung việc còn thiếu. Chỉ gửi hạng mục, số lượng, loại sự kiện;
+    /// kết quả vẫn là bản gợi ý để QLSK chỉnh, lưu nháp mới kiểm lại bằng validate_plan.
+    pub async fn ai_plan_suggestions(&self, p: &Principal, event_id: Uuid) -> Result<AiPlanSuggestion, EventError> {
+        let advisor = self.plan_advisor.clone().ok_or(EventError::AiUnavailable)?;
+        let event = self.ensure_plan_owner(p, event_id).await?;
+        // Mỗi lần gọi tốn phí: chỉ khi kế hoạch còn soạn được (cùng điều kiện `editable` của get_plan)
+        let plan = self.repository.latest_plan(event_id).await?;
+        if event.status != EventStatus::New || plan.as_ref().is_some_and(|plan| !plan.status.editable()) {
+            return Err(EventError::Locked("Kế hoạch không còn ở trạng thái soạn thảo".into()));
+        }
+        let base = self.plan_suggestions(p, event_id).await?;
+        let quotation = self.repository.get_quotation(event.quotation_id).await?;
+        let context = ai_plan_context(&event.event_type, event.guest_count, event.start_time, event.end_time, &quotation.items, &base)?;
+        let ideas = advisor.suggest_tasks(&context).await?;
+        let start = event.start_time.ok_or(EventError::Internal)?;
+        Ok(merge_ai_tasks(base, ideas, &quotation.items, start, event.end_time, chrono::Utc::now()))
+    }
+
     /// Gói của hồ sơ có công việc theo hạng mục: ưu tiên bản lúc khách đồng ý, bản đó chưa gắn hạng mục thì dùng gói hiện tại
     async fn package_with_item_tasks(&self, request_id: Uuid, package_id: Option<Uuid>) -> Result<Option<EventPackage>, EventError> {
         let Some(package_id) = package_id else { return Ok(None) };

@@ -32,6 +32,9 @@ pub enum EventError {
     /// T-304: không hỏi được File Service khi kiểm minh chứng – từ chối gửi xác nhận (fail-closed)
     #[error("file service is unavailable")]
     FileServiceUnavailable,
+    /// EV-S12: chưa cấu hình hoặc không gọi được AI gợi ý kế hoạch – báo rõ, người dùng làm tiếp theo gợi ý luật
+    #[error("ai planning assistant is unavailable")]
+    AiUnavailable,
     #[error("event service internal error")]
     Internal,
     /// T-308 / T-403: thao tác bị khóa theo trạng thái nghiệp vụ (công việc đã hoàn thành, sự kiện đã kết thúc…) – 409 kèm lý do
@@ -245,6 +248,8 @@ mod task_comments;
 pub use task_comments::*;
 mod schedule;
 pub use schedule::*;
+mod ai_plan;
+pub use ai_plan::*;
 
 /// Tên trường hiển thị trong thông báo lỗi (tiếng Việt); trường chưa có nhãn giữ nguyên tên kỹ thuật
 pub fn field_label(field: &str) -> &str {
