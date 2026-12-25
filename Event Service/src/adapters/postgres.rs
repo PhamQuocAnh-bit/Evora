@@ -498,6 +498,9 @@ impl EventRepository for PgEventRepository {
     async fn assign_task(&self, id: Uuid, actor: Uuid, i: AssignTask, outbox: Outbox<'_, ()>) -> Result<(), EventError> {
         PgEventRepository::assign_task(&self, id, actor, i, outbox).await
     }
+    async fn busy_tasks(&self, users: &[Uuid], exclude_event: Uuid, from: chrono::DateTime<chrono::Utc>, to: chrono::DateTime<chrono::Utc>) -> Result<Vec<BusyTask>, EventError> {
+        PgEventRepository::busy_tasks(self, users, exclude_event, from, to).await
+    }
     async fn my_tasks(&self, user: Uuid) -> Result<Vec<TaskDetail>, EventError> {
         PgEventRepository::my_tasks(self, user).await
     }

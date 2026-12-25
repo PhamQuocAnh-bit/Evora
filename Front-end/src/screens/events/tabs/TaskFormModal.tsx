@@ -7,9 +7,10 @@ import { useToast } from '../../../components/ui/Toast'
 import { PRIORITY, TASK_PHASE } from '../../../constants/status'
 import { eventApi } from '../../../data/api/endpoints'
 import { useApi } from '../../../data/api/useApi'
+import { describeBusy, probeKey, useScheduleConflicts } from '../../../data/api/schedule'
 import { useStore } from '../../../data/store'
 import type { EventRecord, EventTask, Priority, TaskPhase } from '../../../types/models'
-import { cn, toInputDate, uid } from '../../../utils/format'
+import { cn, dateTime, toInputDate, uid } from '../../../utils/format'
 import { canBeAssigned } from '../../../constants/roles'
 
 /** Thêm / sửa công việc trong kế hoạch (UC-08) và phân công nhân viên (UC-10) */
@@ -28,6 +29,11 @@ export function TaskFormModal({ event, task, open, onClose, assignOnly }: { even
   // Chế độ API: chưa có API gỡ người – người đã giao bị khóa, đổi người qua "Phân công lại" trong chi tiết công việc (UC-12)
   const lockedIds = api.apiMode ? task?.assignee_ids ?? [] : []
   const toggle = (id: string) => !lockedIds.includes(id) && setValues((v) => ({ ...v, assignee_ids: v.assignee_ids.includes(id) ? v.assignee_ids.filter((x) => x !== id) : [...v.assignee_ids, id] }))
+
+  // EV-S11: người được chọn đang có việc ở sự kiện khác trùng khoảng [bắt đầu, hạn] – chỉ cảnh báo
+  const taskKey = task?.id ?? 'new'
+  const span = { start: values.start_date ? new Date(values.start_date).toISOString() : undefined, end: values.due_date ? new Date(`${values.due_date}T17:00:00`).toISOString() : undefined }
+  const { conflicts, failed } = useScheduleConflicts(event.id, values.due_date ? values.assignee_ids.map((user) => ({ key: probeKey(taskKey, user), user_id: user, ...span })) : [])
 
   const save = () => {
     if (values.title.trim().length < 3) { toast.error('Nhập tên công việc'); return }
@@ -89,6 +95,7 @@ export function TaskFormModal({ event, task, open, onClose, assignOnly }: { even
         )}
         <div className="sm:col-span-2">
           <p className="mb-2 text-sm font-medium text-slate-700">Nhân viên thực hiện <span className="font-normal text-slate-500">({values.assignee_ids.length} đã chọn)</span></p>
+          {failed && <p className="mb-2 text-xs text-slate-600">Chưa kiểm được trùng lịch nhân sự (máy chủ không trả lời). Vẫn lưu được.</p>}
           {lockedIds.length > 0 && <p className="mb-2 text-xs text-slate-500">Người đã được giao không bỏ chọn ở đây – muốn đổi người, mở chi tiết công việc và dùng "Phân công lại".</p>}
           <div className="grid gap-2 sm:grid-cols-2">
             {staff.map((person) => {
@@ -99,6 +106,10 @@ export function TaskFormModal({ event, task, open, onClose, assignOnly }: { even
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-slate-900">{person.full_name}</span>
                     <span className="block truncate text-xs text-slate-500">{person.title && `${person.title} · `}{load(person.id)} việc đang làm ở sự kiện này</span>
+                    {selected && (() => {
+                      const clash = conflicts.get(probeKey(taskKey, person.id))
+                      return clash && <span className="block text-xs text-amber-800" title={clash.conflicts.map((t) => describeBusy(t, dateTime)).join('\n')}>Trùng lịch: {clash.total} việc ở sự kiện khác ({clash.conflicts[0].event_name})</span>
+                    })()}
                   </span>
                   <span className={cn('size-4 rounded border', selected ? 'border-brand-600 bg-brand-600' : 'border-slate-300')} />
                 </button>

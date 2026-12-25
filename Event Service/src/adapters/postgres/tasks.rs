@@ -48,6 +48,38 @@ impl PgEventRepository {
         let rows=sqlx::query("SELECT t.*, (SELECT p.name FROM event_plan_phases p WHERE p.id=t.phase_id) AS phase_name, (SELECT p.sort_order FROM event_plan_phases p WHERE p.id=t.phase_id) AS phase_order, (SELECT count(*) FROM task_checklist_items c WHERE c.task_id=t.id AND EXISTS(SELECT 1 FROM task_assignees ca WHERE ca.task_id=c.task_id AND ca.user_id=c.owner_id)) AS checklist_total, (SELECT count(*) FROM task_comments tc WHERE tc.task_id=t.id) AS comment_count, (SELECT count(*) FROM task_checklist_items c WHERE c.task_id=t.id AND c.is_done AND EXISTS(SELECT 1 FROM task_assignees ca WHERE ca.task_id=c.task_id AND ca.user_id=c.owner_id)) AS checklist_done, ARRAY(SELECT ta.user_id FROM task_assignees ta WHERE ta.task_id=t.id ORDER BY ta.user_id) AS assignee_ids, (SELECT ta.user_id FROM task_assignees ta WHERE ta.task_id=t.id AND ta.assignee_role='lead' LIMIT 1) AS lead_id FROM event_tasks t WHERE t.event_id=$1 AND ($3 OR t.is_customer_visible=true OR EXISTS(SELECT 1 FROM task_assignees ta WHERE ta.task_id=t.id AND ta.user_id=$2) OR EXISTS(SELECT 1 FROM event_members em WHERE em.event_id=t.event_id AND em.user_id=$2) OR EXISTS(SELECT 1 FROM events e WHERE e.id=t.event_id AND e.event_manager_id=$2)) ORDER BY t.due_date NULLS LAST,t.created_at,t.id").bind(id).bind(actor).bind(can_view_all).fetch_all(&self.pool).await.map_err(db_error)?;
         Ok(rows.into_iter().map(task_row).collect())
     }
+
+    /// EV-S11: lọc sơ bộ theo khoảng; luật trùng chính xác nằm ở domain::find_schedule_conflicts
+    pub(super) async fn busy_tasks(&self, users: &[Uuid], exclude_event: Uuid, from: chrono::DateTime<chrono::Utc>, to: chrono::DateTime<chrono::Utc>) -> Result<Vec<BusyTask>, EventError> {
+        let rows = sqlx::query(
+            "SELECT ta.user_id, t.id AS task_id, t.title, e.id AS event_id, e.event_code, e.name, COALESCE(t.planned_start_at, t.due_date) AS start_at, t.due_date \
+             FROM task_assignees ta JOIN event_tasks t ON t.id = ta.task_id JOIN events e ON e.id = t.event_id \
+             WHERE ta.user_id = ANY($1) AND e.id <> $2 AND e.status IN ('planning','assigned','in_progress','paused') AND t.status <> 'done' \
+               AND t.due_date IS NOT NULL AND COALESCE(t.planned_start_at, t.due_date) <= t.due_date \
+               AND COALESCE(t.planned_start_at, t.due_date) <= $4 AND t.due_date >= $3 \
+             ORDER BY start_at, t.id LIMIT 2000",
+        )
+        .bind(users)
+        .bind(exclude_event)
+        .bind(from)
+        .bind(to)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(db_error)?;
+        Ok(rows
+            .into_iter()
+            .map(|r| BusyTask {
+                user_id: r.get("user_id"),
+                task_id: r.get("task_id"),
+                task_title: r.get("title"),
+                event_id: r.get("event_id"),
+                event_code: r.get("event_code"),
+                event_name: r.get("name"),
+                start: r.get("start_at"),
+                end: r.get("due_date"),
+            })
+            .collect())
+    }
 }
 
 impl PgEventRepository {

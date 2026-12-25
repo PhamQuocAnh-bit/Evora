@@ -3,6 +3,7 @@ import type {
   ApiHold, ApiHoldStatus, ApiPlannedResource, ApiPlanSuggestion, ApiPlanView, ApiActivityPage, ApiReportOverview, ApiStaffProfile, ApiStatusHistory, ApiTask, ApiUser, TokenPair,
 } from './contracts'
 import { http } from './http'
+import type { ScheduleConflicts, ScheduleProbe } from './schedule'
 
 const page = '?limit=100&offset=0'
 
@@ -215,6 +216,8 @@ export const eventApi = {
   tasks: (id: string) => http.get<ApiTask[]>('events', `/events/${id}/tasks`),
   createTask: (id: string, input: { title: string; description?: string; phase: string; priority: string; due_date?: string; is_customer_visible: boolean }) =>
     http.post<ApiTask>('events', `/events/${id}/tasks`, input),
+  // EV-S11: cảnh báo trùng lịch nhân sự với sự kiện khác (chỉ cảnh báo, không chặn giao việc)
+  scheduleConflicts: (input: { event_id: string; items: ScheduleProbe[] }) => http.post<ScheduleConflicts[]>('events', '/schedule-conflicts', input),
   assignTask: (taskId: string, user_id: string) => http.post<void>('events', `/tasks/${taskId}/assignees`, { user_id }),
   // UC-11 (T-304): tiến độ 0–99 + nội dung đã thực hiện (bắt buộc); KHÔNG đổi trạng thái qua đây
   updateTaskProgress: (taskId: string, input: { progress_percent: number; note: string; interim_result?: string }) => http.put<ApiTask>('events', `/tasks/${taskId}/progress`, input),

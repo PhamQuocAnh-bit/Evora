@@ -243,6 +243,8 @@ mod event_reports;
 pub use event_reports::*;
 mod task_comments;
 pub use task_comments::*;
+mod schedule;
+pub use schedule::*;
 
 /// Tên trường hiển thị trong thông báo lỗi (tiếng Việt); trường chưa có nhãn giữ nguyên tên kỹ thuật
 pub fn field_label(field: &str) -> &str {

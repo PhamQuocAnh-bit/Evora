@@ -154,7 +154,7 @@ export function PlanTab({ event, isOwner, isManager }: { event: EventRecord; isO
         </Alert>
       )}
       {view.editable ? (
-        <PlanEditor items={items} draft={draft} onChange={setDraft} staff={staff} memberName={(id) => userName(data, id)} managerId={event.event_manager_id} />
+        <PlanEditor eventId={event.id} items={items} draft={draft} onChange={setDraft} staff={staff} memberName={(id) => userName(data, id)} managerId={event.event_manager_id} />
       ) : !view.phases.length && !view.tasks.length ? (
         <EmptyState title="Chưa có kế hoạch" description={isOwner ? 'Kế hoạch chỉ chỉnh sửa được khi sự kiện ở trạng thái Chờ lập kế hoạch.' : 'Quản lý sự kiện chưa lập kế hoạch.'} />
       ) : (

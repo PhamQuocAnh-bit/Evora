@@ -8,7 +8,7 @@ import { PROJECT_ROLES, type PlanDraft, type StaffOption } from './planDraft'
 import { PlanTable } from './PlanTable'
 
 /** Biểu mẫu lập kế hoạch: Team dự án → bảng giai đoạn / công việc đánh số */
-export function PlanEditor({ draft, onChange, staff, memberName, managerId, items }: { items: ApiQuotationItem[]; draft: PlanDraft; onChange: (next: PlanDraft) => void; staff: StaffOption[]; memberName: (id: string) => string; managerId: string }) {
+export function PlanEditor({ eventId, draft, onChange, staff, memberName, managerId, items }: { eventId?: string; items: ApiQuotationItem[]; draft: PlanDraft; onChange: (next: PlanDraft) => void; staff: StaffOption[]; memberName: (id: string) => string; managerId: string }) {
   // Bỏ thành viên khỏi team thì gỡ luôn khỏi các công việc đang giao
   const removeMember = (userId: string) => onChange({
     ...draft,
@@ -24,7 +24,7 @@ export function PlanEditor({ draft, onChange, staff, memberName, managerId, item
     <div className="space-y-5">
       <TeamEditor draft={draft} onChange={onChange} staff={staff} nameOf={nameOf} isManager={isManager} onRemove={removeMember} />
       <Textarea rows={2} value={draft.summary} onChange={(e) => onChange({ ...draft, summary: e.target.value })} placeholder="Tóm tắt kế hoạch, mục tiêu chung (không bắt buộc)" aria-label="Tóm tắt kế hoạch" />
-      <PlanTable draft={draft} onChange={onChange} items={items} team={team} />
+      <PlanTable eventId={eventId} draft={draft} onChange={onChange} items={items} team={team} />
     </div>
   )
 }

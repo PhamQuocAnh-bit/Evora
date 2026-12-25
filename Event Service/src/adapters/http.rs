@@ -107,6 +107,7 @@ pub fn router(cases: Arc<EventUseCases>, identity: Arc<dyn IdentityProvider>, in
             get(get_event_review).post(review_event),
         )
         .route("/tasks/{id}/assignees", post(assign_task))
+        .route("/schedule-conflicts", post(schedule_conflicts))
         .route("/tasks/{id}/progress", put(update_task_progress))
         // UC-11 (T-304): nhân viên thực hiện công việc
         .route("/tasks/mine", get(my_tasks))
